@@ -1,0 +1,13 @@
+{
+  "java.project.referencedLibraries": [
+    "sdk/bbos7/lib/net_rim_api.jar"
+  ],
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-1.3",
+      "path": "/usr/lib/jvm/java-7-openjdk-amd64"
+    }
+  ],
+  "editor.formatOnSave": true,
+  "typescript.tsdk": "node_modules/typescript/lib"
+}

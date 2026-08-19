@@ -40,9 +40,10 @@ export const SaveStatePanel: React.FC<SaveStatePanelProps> = ({
 }) => {
   const romName = activeRomTitle || emulator.romTitle || "Game Boy Color";
   
-  const [slots, setSlots] = useState<Array<{ slot: number; exists: boolean; timestamp?: number; screenshot?: string; score?: string }>>([]);
+  const [slots, setSlots] = useState<Array<{ slot: number; exists: boolean; timestamp?: number; screenshot?: string; score?: string; name?: string }>>([]);
   const [selectedSlot, setSelectedSlot] = useState<number>(1);
   const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const [snapshotName, setSnapshotName] = useState<string>(''); // NEW
   const [importJsonText, setImportJsonText] = useState<string>('');
   const [showImportExport, setShowImportExport] = useState<boolean>(false);
   const [inspectingSlot, setInspectingSlot] = useState<number | null>(null);
@@ -76,12 +77,14 @@ export const SaveStatePanel: React.FC<SaveStatePanelProps> = ({
       }
 
       const stateObj = emulator.createSaveState(slotNum, screenshotBase64);
+      stateObj.name = snapshotName || `Snapshot ${slotNum}`; // NEW
       const success = SaveStateManager.saveToSlot(romName, slotNum, stateObj);
 
       if (success) {
-        notify('success', `State snapshot committed to Slot #${slotNum}!`);
+        notify('success', `State snapshot "${stateObj.name}" committed to Slot #${slotNum}!`);
         emulator.playBeep(1200);
         refreshSlots();
+        setSnapshotName(''); // Clear name
       } else {
         notify('error', `Failed to write Slot #${slotNum} to persistent storage.`);
       }
@@ -221,8 +224,15 @@ export const SaveStatePanel: React.FC<SaveStatePanelProps> = ({
           </div>
         </div>
 
-        {/* Quick Save (Slot 1) / Quick Load (Slot 1) */}
+        {/* Quick Save (Slot X) / Quick Load (Slot X) */}
         <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={snapshotName}
+            onChange={(e) => setSnapshotName(e.target.value)}
+            placeholder="Snapshot Name (optional)..."
+            className="px-3 py-1.5 bg-black border border-zinc-800 rounded-xl text-[9px] font-mono text-zinc-300 placeholder-zinc-700 focus:outline-none focus:border-amber-500/50 w-40"
+          />
           <button
             id="panel-quicksave-btn"
             onClick={() => handleSaveState(selectedSlot)}
@@ -291,7 +301,7 @@ export const SaveStatePanel: React.FC<SaveStatePanelProps> = ({
             <div className="flex items-center justify-between pb-2 border-b border-amber-500/5">
               <span className={`text-[10px] font-black flex items-center gap-1.5 ${selectedSlot === s.slot ? 'text-amber-500' : 'text-zinc-500'}`}>
                 <HardDrive className="w-3 h-3" />
-                SLOT #{s.slot}
+                {s.name || `SLOT #${s.slot}`}
               </span>
               {s.exists ? (
                 <span className="text-[8px] px-1.5 py-0.5 bg-amber-500/10 border border-amber-500/20 text-amber-500 font-black rounded">

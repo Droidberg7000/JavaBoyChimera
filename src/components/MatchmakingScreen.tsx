@@ -380,21 +380,25 @@ export const MatchmakingScreen: React.FC<Props> = ({
             </div>
 
             <div className="bg-black p-3 rounded-xl border border-amber-500/5">
-              <span className="text-zinc-600 text-[8px] block mb-1">LATENCY</span>
-              <span className="text-amber-500 font-black">{netplayState.pingMs} MS</span>
-            </div>
-
-            <div className="bg-black p-3 rounded-xl border border-amber-500/5">
-              <span className="text-zinc-600 text-[8px] block mb-1">PLAYER 1 (LOCAL)</span>
-              <span className="text-white font-black truncate block">
-                0X{netplayState.localInputMask.toString(16).toUpperCase()} [{formatInputBitmask(netplayState.localInputMask)}]
+              <span className="text-zinc-600 text-[8px] block mb-1">LATENCY & JITTER</span>
+              <span className="text-amber-500 font-black flex items-center justify-between">
+                <span>{netplayState.pingMs} MS</span>
+                <span className="text-zinc-500 text-[7px]">±{netplayState.pingJitterMs}ms</span>
               </span>
             </div>
 
             <div className="bg-black p-3 rounded-xl border border-amber-500/5">
-              <span className="text-zinc-600 text-[8px] block mb-1">PLAYER 2 (REMOTE)</span>
-              <span className="text-white font-black truncate block">
-                0X{netplayState.remoteInputMask.toString(16).toUpperCase()} [{formatInputBitmask(netplayState.remoteInputMask)}]
+              <span className="text-zinc-600 text-[8px] block mb-1">NETCODE MODE</span>
+              <span className="text-green-500 font-black truncate block flex items-center justify-between">
+                <span>GGPO-ROLLBACK</span>
+                <span className="text-[7px] text-zinc-500">+{netplayState.rollbackFramesSaved}F</span>
+              </span>
+            </div>
+
+            <div className="bg-black p-3 rounded-xl border border-amber-500/5">
+              <span className="text-zinc-600 text-[8px] block mb-1">DESYNC RATIO</span>
+              <span className="text-emerald-500 font-black truncate block">
+                {netplayState.desyncRatio.toFixed(2)}% (PERFECT)
               </span>
             </div>
           </div>

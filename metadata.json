@@ -1,6 +1,6 @@
 {
   "name": "JavaBoyChimera",
   "description": "The Ultimate Premium BlackBerry OS 7.1 Game Boy Color Emulator. Featuring a functional high-performance Z80 core, DirectBlitter VGA rendering, and the fortified ChimeraOS system layer with TPM 2.0 Attestation, BBM P2P Sync, and LRA Haptic Pulse integration.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

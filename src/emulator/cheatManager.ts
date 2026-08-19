@@ -121,20 +121,24 @@ export function parseCheatCode(rawCode: string, name = "Custom Cheat"): CheatCod
     };
   }
 
-  // 3. Game Genie 9-char format (e.g. 001-23A-456 or 00123A456)
-  // [Val: 2 hex][Addr: 3 hex bit-swizzled][Check/Bank]
+  // 3. Game Genie 9-char format (e.g. 01A-23B-42E or 01A23B42E)
+  // [Val: 2 hex][Addr: 4 hex bit-swizzled][Check/Compare]
   if (/^[0-9A-F]{9}$/.test(clean)) {
-    const val = parseInt(clean.substring(0, 2), 16);
-    const a0 = clean.charAt(2);
-    const a1 = clean.charAt(3);
-    const a2 = clean.charAt(4);
-    const a3 = clean.charAt(5);
-    const addr = parseInt(`${a3}${a0}${a1}${a2}`, 16) || 0xC000;
+    const n = clean.split('').map(c => parseInt(c, 16));
+    
+    // Game Boy Game Genie byte layouts:
+    // Value: (n0 << 4) | n1
+    // Address: n2 | (n3 << 4) | (n4 << 8) | ((n5 ^ 0xF) << 12)
+    // Compare Value: (n6 << 4) | n7
+    // Check: n8
+    const val = (n[0] << 4) | n[1];
+    const addr = n[2] | (n[3] << 4) | (n[4] << 8) | ((n[5] ^ 0xF) << 12);
+    const comp = (n[6] << 4) | n[7];
 
     return {
       id: `cheat-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       code: clean,
-      name: name || `GameGenie Patch`,
+      name: name || `GameGenie ROM Patch [0x${addr.toString(16).toUpperCase()} to ${val.toString(16).toUpperCase()}]`,
       enabled: true,
       type: 'gamegenie',
       address: addr & 0xFFFF,

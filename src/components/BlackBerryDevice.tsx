@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AIVoiceEngine } from '../emulator/audio/AIVoiceEngine';
 import { GameBoyCore } from '../emulator/gbcCore';
 import { KeyBindings, RomInfo } from '../types';
 import { HOMEBREW_ROMS } from '../emulator/homebrewRoms';
@@ -48,7 +49,9 @@ import {
   MessageSquare,
   Flame,
   Bot,
-  Navigation
+  Navigation,
+  MapPin,
+  MessageCircle
 } from 'lucide-react';
 import { 
   getFavoriteRomNames, 
@@ -69,7 +72,9 @@ import { PersistentStoreSyncPanel } from './PersistentStoreSyncPanel';
 import { HardwareIOStudio } from './HardwareIOStudio';
 import { HardwareMatrixEngine } from './HardwareMatrixEngine';
 import { RetroWebArchiveStudio } from './RetroWebArchiveStudio';
+import { RomMetadataDisplay } from './RomMetadataDisplay';
 import { StorageAndRenderingPanel } from './StorageAndRenderingPanel';
+import { BbMediaPlayerFooter } from './BbMediaPlayerFooter';
 import { RtcAndBatteryStudio } from './RtcAndBatteryStudio';
 import { UsbHardwareBridgeStudio } from './UsbHardwareBridgeStudio';
 import { HardwareSensorsAndGpuStudio } from './HardwareSensorsAndGpuStudio';
@@ -78,6 +83,7 @@ import { PictoChatStudio } from './PictoChatStudio';
 import { N64ExpansionPakStudio } from './N64ExpansionPakStudio';
 import { AutoAvUpscalerStudio } from './AutoAvUpscalerStudio';
 import { AiPlayer2Studio } from './AiPlayer2Studio';
+import { BlackBerryMapsStudio } from './BlackBerryMapsStudio';
 import { AudioMonitor } from './AudioMonitor';
 import { HardwareTelemetryHUD } from './HardwareTelemetryHUD';
 import { NetplaySessionOverlay } from './NetplaySessionOverlay';
@@ -116,9 +122,30 @@ export const BlackBerryDevice: React.FC<Props> = ({
   const [fps, setFps] = useState<number>(60);
   const [isAudioMuted, setIsAudioMuted] = useState<boolean>(false);
   const [audioVolume, setAudioVolume] = useState<number>(80);
+  const [voiceStatus, setVoiceStatus] = useState<'idle' | 'loading' | 'playing' | 'error'>('idle');
 
-  // Main Studio Workbench Tabs
-  const [mainTab, setMainTab] = useState<'sideload' | 'screen' | 'netplay' | 'source' | 'build' | 'roms' | 'states' | 'cheats' | 'hardware' | 'controls' | 'matrix' | 'archive' | 'storage' | 'rtc' | 'usb' | 'sensors_gpu' | 'openal_media' | 'pictochat' | 'n64_expansion' | 'av_upscale' | 'ai_player2'>('matrix');
+  useEffect(() => {
+    AIVoiceEngine.getInstance().subscribe((status) => {
+      setVoiceStatus(status);
+    });
+  }, []);
+  const [mainTab, setMainTab] = useState<'sideload' | 'screen' | 'netplay' | 'source' | 'build' | 'roms' | 'states' | 'cheats' | 'hardware' | 'controls' | 'matrix' | 'archive' | 'storage' | 'rtc' | 'usb' | 'sensors_gpu' | 'openal_media' | 'pictochat' | 'n64_expansion' | 'av_upscale' | 'ai_player2' | 'bb_maps'>('screen');
+  
+  // Categorized Navigation System
+  const [activeCategory, setActiveCategory] = useState<'play' | 'library' | 'hardware' | 'dev'>('play');
+
+  // Auto-sync activeCategory with mainTab if mainTab changes
+  useEffect(() => {
+    const playTabs = ['screen', 'ai_player2', 'controls', 'netplay', 'pictochat'];
+    const libraryTabs = ['roms', 'states', 'cheats', 'archive', 'storage'];
+    const hardwareTabs = ['hardware', 'matrix', 'sensors_gpu', 'rtc', 'usb', 'n64_expansion', 'openal_media'];
+    const devTabs = ['sideload', 'source', 'build', 'bb_maps'];
+
+    if (playTabs.includes(mainTab)) setActiveCategory('play');
+    else if (libraryTabs.includes(mainTab)) setActiveCategory('library');
+    else if (hardwareTabs.includes(mainTab)) setActiveCategory('hardware');
+    else if (devTabs.includes(mainTab)) setActiveCategory('dev');
+  }, [mainTab]);
   
   // BBOS 7.1 Gangster Edition Overlay Terminal State
   const [isTerminalOpen, setIsTerminalOpen] = useState<boolean>(false);
@@ -143,10 +170,50 @@ export const BlackBerryDevice: React.FC<Props> = ({
   
   // Display Scaling & Shader options (Clean, No Fake Phone Bezel)
   const [displayScale, setDisplayScale] = useState<'native_9930' | 'full_vga' | '3x' | '2x' | '1x' | 'fit'>('native_9930');
-  const [lcdFilter, setLcdFilter] = useState<'none' | 'pixelgrid' | 'scanlines' | 'amber' | 'crt' | 'gba_sp'>('gba_sp');
+  const [lcdFilter, setLcdFilter] = useState<'none' | 'pixelgrid' | 'scanlines' | 'amber' | 'crt' | 'gba_sp' | 'authentic_lcd' | 'dot_matrix' | 'high_contrast_mono'>('authentic_lcd');
   const [lcdGhosting, setLcdGhosting] = useState<boolean>(true);
   const [screenGlow, setScreenGlow] = useState<boolean>(true);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [realBattery, setRealBattery] = useState<{ level: number; charging: boolean } | null>(null);
+
+  useEffect(() => {
+    if ('getBattery' in navigator) {
+      (navigator as any).getBattery().then((battery: any) => {
+        const updateBattery = () => {
+          setRealBattery({
+            level: Math.round(battery.level * 100),
+            charging: battery.charging
+          });
+        };
+        updateBattery();
+        battery.addEventListener('levelchange', updateBattery);
+        battery.addEventListener('chargingchange', updateBattery);
+      });
+    }
+  }, []);
+
+  // Use real battery if available, otherwise fallback to hardwareState
+  const displayBattery = realBattery || { level: hardwareState?.batteryLevel || 100, charging: hardwareState?.isCharging || false };
+
+  const [bbmNotifications, setBbmNotifications] = useState<Array<{ id: string; title: string; message: string; timestamp: number }>>([
+    { id: '1', title: 'BBM PUSH NOTIFICATION', message: 'Welcome to JavaBoyChimera BBOS 7. P2P Sync Hub ready.', timestamp: Date.now() }
+  ]);
+  const [showBbmPopup, setShowBbmPopup] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (netplayState.connected) {
+      const newNotif = {
+        id: `bbm_${Date.now()}`,
+        title: 'BBM P2P SYNC ESTABLISHED',
+        message: `Connected to peer successfully! P2P sync active at 60 FPS.`,
+        timestamp: Date.now()
+      };
+      setBbmNotifications(prev => [newNotif, ...prev]);
+      try {
+        emulator.playBeep(1400);
+      } catch (e) {}
+    }
+  }, [netplayState.connected]);
 
   // Emulator parameters
   const [isTurbo, setIsTurbo] = useState<boolean>(false);
@@ -368,8 +435,9 @@ export const BlackBerryDevice: React.FC<Props> = ({
     const renderLoop = (currentTime: number) => {
       const elapsed = currentTime - lastFrameTime;
 
+      // Ensure we don't run too fast; target 60FPS
       if (elapsed >= targetInterval || isTurbo) {
-        lastFrameTime = currentTime - (elapsed % targetInterval);
+        lastFrameTime = currentTime;
 
         if (isPlaying && emulator) {
           // Sync Netplay inputs if peer connected
@@ -426,7 +494,7 @@ export const BlackBerryDevice: React.FC<Props> = ({
                   
                   // If low-power mobile frame budget is exceeded, bypass multi-pass alpha ghosting to preserve 60fps
                   if (lcdGhosting && !frameBudgetExceeded) {
-                    ctx.globalAlpha = 0.65;
+                    ctx.globalAlpha = 0.55;
                     ctx.drawImage(offCanvas, 0, 0, canvas.width, canvas.height);
                     ctx.globalAlpha = 1.0;
                   } else {
@@ -596,277 +664,423 @@ export const BlackBerryDevice: React.FC<Props> = ({
   return (
     <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 space-y-4 font-sans selection:bg-amber-500 selection:text-black">
       
-      {/* Top Studio Bar & Tab Navigation - Gangster Edition */}
-      <div className="bg-zinc-950 p-2.5 rounded-2xl border border-amber-500/20 shadow-2xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
+      {/* Top Studio Bar & Tab Navigation - Categorized Pro Suite */}
+      <div className="bg-zinc-950 p-3 rounded-2xl border border-amber-500/20 shadow-2xl space-y-2.5">
         
-        {/* Navigation Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider">
-          <button
-            onClick={() => setMainTab('sideload')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'sideload'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>SIDELOAD</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('screen')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'screen'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Play className="w-3.5 h-3.5 fill-current" />
-            <span>DISPLAY</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('netplay')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'netplay'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Radio className="w-3.5 h-3.5" />
-            <span>NETPLAY</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('source')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'source'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <FileCode className="w-3.5 h-3.5" />
-            <span>SOURCE</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('build')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'build'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Terminal className="w-3.5 h-3.5" />
-            <span>BUILD</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('roms')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'roms'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <HardDrive className="w-3.5 h-3.5" />
-            <span>STORAGE</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('states')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'states'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>STATES</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('cheats')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'cheats'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>CHEATS</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('hardware')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'hardware'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Cpu className="w-3.5 h-3.5" />
-            <span>HARDWARE I/O</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('matrix')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'matrix'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Grid className="w-3.5 h-3.5" />
-            <span>MATRIX & LOGIC</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('controls')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'controls'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Keyboard className="w-3.5 h-3.5" />
-            <span>CONTROLS</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('archive')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'archive'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Archive className="w-3.5 h-3.5" />
-            <span>RETRO ARCHIVE</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('storage')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'storage'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Database className="w-3.5 h-3.5" />
-            <span>STORAGE & CACHE</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('rtc')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'rtc'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            <span>RTC & BATTERY</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('usb')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'usb'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Cable className="w-3.5 h-3.5" />
-            <span>USB & ADB BRIDGE</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('sensors_gpu')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'sensors_gpu'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Headphones className="w-3.5 h-3.5" />
-            <span>SENSORS & GPU</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('openal_media')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'openal_media'
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-amber-500/80 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Film className="w-3.5 h-3.5" />
-            <span>OPENAL & MEDIA</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('pictochat')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'pictochat'
-                ? 'bg-emerald-500 text-black shadow-[0_0_15px_rgba(16,185,129,0.3)]'
-                : 'bg-black text-zinc-500 hover:text-emerald-400 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <MessageSquare className="w-3.5 h-3.5" />
-            <span>PICTOCHAT</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('n64_expansion')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'n64_expansion'
-                ? 'bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.4)]'
-                : 'bg-black text-zinc-500 hover:text-red-400 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Flame className="w-3.5 h-3.5" />
-            <span>N64 EXP PAK</span>
-          </button>
-
-          <button
-            onClick={() => setMainTab('ai_player2')}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              mainTab === 'ai_player2'
-                ? 'bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-[0_0_15px_rgba(99,102,241,0.4)] animate-pulse'
-                : 'bg-black text-zinc-500 hover:text-indigo-400 hover:bg-zinc-900 border border-zinc-800'
-            }`}
-          >
-            <Bot className="w-3.5 h-3.5 text-indigo-400" />
-            <span>AI PLAYER 2</span>
-          </button>
-
-          <button
-            onClick={() => setIsTerminalOpen(!isTerminalOpen)}
-            className={`px-3 py-2 rounded-xl font-black flex items-center gap-2 transition-all ${
-              isTerminalOpen
-                ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)] animate-pulse'
-                : 'bg-zinc-950 text-amber-400 hover:bg-amber-500/10 border border-amber-500/30'
-            }`}
-            title="Toggle BBOS 7.1 Gangster Edition Overlay Terminal"
-          >
-            <Terminal className="w-3.5 h-3.5 text-amber-500" />
-            <span>GANGSTER SHELL</span>
-          </button>
-        </div>
-
-        {/* Status Indicator */}
-        <div className="flex items-center space-x-3 text-[10px] font-mono text-zinc-500 shrink-0 uppercase tracking-widest">
-          <div className="flex items-center space-x-1.5 px-3 py-1 bg-black border border-amber-500/20 rounded-full">
-            <span className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-amber-500 animate-pulse' : 'bg-zinc-700'}`}></span>
-            <span className="text-amber-500/80 font-black">{fps} FPS</span>
+        {/* Top Tier: Primary Category Tabs & Shell/BBM Controls */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pb-2 border-b border-amber-500/10">
+          {/* Category Tabs */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none font-mono text-[10px] uppercase tracking-wider">
+            {[
+              { id: 'play', label: 'Play & AI', icon: Play, count: 5 },
+              { id: 'library', label: 'Cartridge & Saves', icon: HardDrive, count: 5 },
+              { id: 'hardware', label: 'Core Hardware', icon: Cpu, count: 7 },
+              { id: 'dev', label: 'Dev & Sideload', icon: Terminal, count: 4 }
+            ].map((cat) => {
+              const Icon = cat.icon;
+              const isActive = activeCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  onClick={() => {
+                    setActiveCategory(cat.id as any);
+                    // Switch to default primary tab in category if current tab is not in it
+                    if (cat.id === 'play' && !['screen', 'ai_player2', 'controls', 'netplay', 'pictochat'].includes(mainTab)) setMainTab('screen');
+                    else if (cat.id === 'library' && !['roms', 'states', 'cheats', 'archive', 'storage'].includes(mainTab)) setMainTab('roms');
+                    else if (cat.id === 'hardware' && !['hardware', 'matrix', 'sensors_gpu', 'rtc', 'usb', 'n64_expansion', 'openal_media'].includes(mainTab)) setMainTab('hardware');
+                    else if (cat.id === 'dev' && !['sideload', 'source', 'build', 'bb_maps'].includes(mainTab)) setMainTab('sideload');
+                  }}
+                  className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
+                    isActive
+                      ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)]'
+                      : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{cat.label}</span>
+                  <span className={`text-[8px] px-1.5 py-0.2 rounded-full font-bold ${
+                    isActive ? 'bg-black/30 text-black' : 'bg-zinc-900 text-zinc-500'
+                  }`}>
+                    {cat.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          
-          <div className="hidden sm:flex items-center space-x-1 text-[9px] text-zinc-600">
-            <span>TARGET: <b className="text-zinc-400">BOLD 9930 (640×480)</b></span>
+
+          {/* Quick Actions & BBM Status */}
+          <div className="flex items-center space-x-2 text-[10px] font-mono text-zinc-500 shrink-0 uppercase tracking-widest self-end sm:self-auto">
+            {/* Gangster Shell Button */}
+            <button
+              onClick={() => setIsTerminalOpen(!isTerminalOpen)}
+              className={`px-2.5 py-1 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                isTerminalOpen
+                  ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.3)] animate-pulse'
+                  : 'bg-black text-amber-400 hover:bg-amber-500/10 border border-amber-500/30'
+              }`}
+              title="Toggle BBOS 7.1 Gangster Edition Overlay Terminal"
+            >
+              <Terminal className="w-3 h-3 text-amber-500" />
+              <span>SHELL</span>
+            </button>
+
+            {/* 56k Dial-Up Sync Button */}
+            <button
+              onClick={() => {
+                AIVoiceEngine.getInstance().playDialUpHandshake();
+                setSaveStateMsg('PHASE 1: DIALING DTMF [9900]...');
+                
+                setTimeout(() => setSaveStateMsg('PHASE 2: V.25 ANSWER TONE [2100Hz]...'), 1200);
+                setTimeout(() => setSaveStateMsg('PHASE 3: V.8 CARRIER NEGOTIATION (PSK)...'), 2800);
+                setTimeout(() => setSaveStateMsg('PHASE 4: TRAINING SCRAMBLE [EQUALIZING]...'), 4500);
+                setTimeout(() => {
+                  setSaveStateMsg('BBM SYNC ESTABLISHED [V.90 / 56Kbps]');
+                  setTimeout(() => setSaveStateMsg(null), 3000);
+                }, 8500);
+              }}
+              className="px-2.5 py-1 bg-black hover:bg-amber-500/10 text-amber-500 border border-amber-500/30 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer"
+              title="Synchronize ROM Library via 56k P2P Handshake"
+            >
+              <RefreshCw className="w-3 h-3 animate-spin-slow" />
+              <span>SYNC</span>
+            </button>
+
+            {/* BBM Notification Icon Button */}
+            <div className="relative">
+              <button
+                onClick={() => setShowBbmPopup(!showBbmPopup)}
+                className={`p-1 rounded-full border flex items-center gap-1.5 px-2.5 transition-all cursor-pointer ${
+                  netplayState.connected
+                    ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.4)] animate-pulse'
+                    : 'bg-black border-zinc-800 text-zinc-500 hover:text-zinc-300'
+                }`}
+                title="BlackBerry Messenger (BBM) Push Notification Center"
+              >
+                <MessageCircle className={`w-3.5 h-3.5 ${netplayState.connected ? 'text-emerald-400 animate-bounce' : 'text-zinc-500'}`} />
+                <span className="font-black text-[9px] hidden md:inline">BBM</span>
+                {netplayState.connected && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping absolute -top-0.5 -right-0.5" />
+                )}
+              </button>
+
+              {/* BBM Push Notification Dropdown / Modal */}
+              {showBbmPopup && (
+                <div className="absolute right-0 mt-2 w-80 bg-zinc-950 border border-emerald-500/40 rounded-2xl shadow-2xl p-4 z-50 font-mono text-[10px] space-y-3 animate-fadeIn">
+                  <div className="flex items-center justify-between border-b border-emerald-500/20 pb-2">
+                    <span className="font-black text-emerald-400 flex items-center gap-2">
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>BLACKBERRY MESSENGER (BBM)</span>
+                    </span>
+                    <button 
+                      onClick={() => setShowBbmPopup(false)}
+                      className="text-zinc-500 hover:text-zinc-300 font-black cursor-pointer"
+                    >
+                      CLOSE
+                    </button>
+                  </div>
+
+                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    {bbmNotifications.map((notif) => (
+                      <div key={notif.id} className="p-2.5 bg-black rounded-xl border border-emerald-500/10 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="font-black text-emerald-400">{notif.title}</span>
+                          <span className="text-[8px] text-zinc-600">{new Date(notif.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                        <p className="text-zinc-300 normal-case">{notif.message}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pt-2 border-t border-emerald-500/10 flex items-center justify-between text-[8px] text-zinc-500">
+                    <span>P2P SYNC: {netplayState.connected ? 'ONLINE (SECURE)' : 'OFFLINE'}</span>
+                    <button
+                      onClick={() => setBbmNotifications([])}
+                      className="text-zinc-400 hover:text-red-400 font-black cursor-pointer"
+                    >
+                      CLEAR ALL
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center space-x-1 px-2.5 py-1 bg-black border border-amber-500/20 rounded-full">
+              <span className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-amber-500 animate-pulse' : 'bg-zinc-700'}`}></span>
+              <span className="text-amber-500/90 font-black">{fps} FPS</span>
+            </div>
           </div>
         </div>
 
+        {/* Bottom Tier: Sub-Tabs for the Selected Category */}
+        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider pt-0.5">
+          {activeCategory === 'play' && (
+            <>
+              <button
+                onClick={() => setMainTab('screen')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'screen'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>DISPLAY</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('ai_player2')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'ai_player2'
+                    ? 'bg-indigo-600 text-white shadow-[0_0_15px_rgba(99,102,241,0.4)]'
+                    : 'bg-black text-zinc-400 hover:text-indigo-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Bot className="w-3.5 h-3.5 text-indigo-400" />
+                <span>AI PLAYER 2 / OLLAMA</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('controls')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'controls'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Keyboard className="w-3.5 h-3.5" />
+                <span>QWERTY CONTROLS</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('netplay')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'netplay'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Radio className="w-3.5 h-3.5" />
+                <span>NETPLAY LINK</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('pictochat')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'pictochat'
+                    ? 'bg-emerald-500 text-black shadow-[0_0_12px_rgba(16,185,129,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-emerald-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>PICTOCHAT</span>
+              </button>
+            </>
+          )}
+
+          {activeCategory === 'library' && (
+            <>
+              <button
+                onClick={() => setMainTab('roms')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'roms'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <HardDrive className="w-3.5 h-3.5" />
+                <span>ROM EXPLORER</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('states')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'states'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>SAVE STATES</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('cheats')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'cheats'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>GAMESHARK CHEATS</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('archive')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'archive'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Archive className="w-3.5 h-3.5" />
+                <span>RETRO ARCHIVE</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('storage')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'storage'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>PERSISTENT FLASH CACHE</span>
+              </button>
+            </>
+          )}
+
+          {activeCategory === 'hardware' && (
+            <>
+              <button
+                onClick={() => setMainTab('hardware')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'hardware'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Cpu className="w-3.5 h-3.5" />
+                <span>HARDWARE I/O</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('matrix')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'matrix'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Grid className="w-3.5 h-3.5" />
+                <span>MATRIX & REGISTERS</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('sensors_gpu')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'sensors_gpu'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Headphones className="w-3.5 h-3.5" />
+                <span>SENSORS & GPU</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('rtc')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'rtc'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>RTC & BATTERY</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('usb')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'usb'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Cable className="w-3.5 h-3.5" />
+                <span>USB & ADB BRIDGE</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('n64_expansion')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'n64_expansion'
+                    ? 'bg-red-600 text-white shadow-[0_0_12px_rgba(239,68,68,0.4)]'
+                    : 'bg-black text-zinc-400 hover:text-red-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Flame className="w-3.5 h-3.5" />
+                <span>N64 EXP PAK</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('openal_media')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'openal_media'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Film className="w-3.5 h-3.5" />
+                <span>OPENAL & MEDIA</span>
+              </button>
+            </>
+          )}
+
+          {activeCategory === 'dev' && (
+            <>
+              <button
+                onClick={() => setMainTab('sideload')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'sideload'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                <span>SIDELOAD BOLD 9900</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('source')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'source'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <FileCode className="w-3.5 h-3.5" />
+                <span>JAVA 1.3 SOURCE</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('build')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'build'
+                    ? 'bg-amber-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'bg-black text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <Terminal className="w-3.5 h-3.5" />
+                <span>BUILD WORKBENCH</span>
+              </button>
+
+              <button
+                onClick={() => setMainTab('bb_maps')}
+                className={`px-3 py-1.5 rounded-xl font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  mainTab === 'bb_maps'
+                    ? 'bg-blue-600 text-white shadow-[0_0_12px_rgba(37,99,235,0.4)]'
+                    : 'bg-black text-zinc-400 hover:text-blue-400 hover:bg-zinc-900 border border-zinc-800'
+                }`}
+              >
+                <MapPin className="w-3.5 h-3.5 text-blue-400" />
+                <span>BLACKBERRY MAPS</span>
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Floating Save/Alert Banner */}
@@ -903,6 +1117,14 @@ export const BlackBerryDevice: React.FC<Props> = ({
                   <span className="text-[9px] px-1.5 py-0.2 bg-zinc-900 text-zinc-400 border border-zinc-800 rounded">
                     160x144 @ 60Hz
                   </span>
+                  <button 
+                    onClick={() => setMainTab('roms')}
+                    className="ml-2 px-2 py-0.5 rounded text-[9px] font-black bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors flex items-center space-x-1 border border-zinc-700"
+                    title="Return to Menu"
+                  >
+                    <Settings className="w-2.5 h-2.5" />
+                    <span>MENU</span>
+                  </button>
                 </div>
 
                 <div className="flex items-center space-x-4">
@@ -928,9 +1150,9 @@ export const BlackBerryDevice: React.FC<Props> = ({
                       
                       {/* Battery Indicator */}
                       <div className="flex items-center space-x-1 text-zinc-400">
-                        <Battery className={`w-3.5 h-3.5 ${hardwareState.batteryLevel <= 15 ? 'text-red-500 animate-pulse' : 'text-zinc-500'}`} />
-                        <span className="text-[9px]">{hardwareState.batteryLevel}%</span>
-                        {hardwareState.isCharging && <Zap className="w-2.5 h-2.5 text-amber-500 ml-0.5" />}
+                        <Battery className={`w-3.5 h-3.5 ${displayBattery.level <= 15 ? 'text-red-500 animate-pulse' : 'text-zinc-500'}`} />
+                        <span className="text-[9px]">{displayBattery.level}%</span>
+                        {displayBattery.charging && <Zap className="w-2.5 h-2.5 text-amber-500 ml-0.5" />}
                       </div>
                     </div>
                   )}
@@ -981,18 +1203,34 @@ export const BlackBerryDevice: React.FC<Props> = ({
               </div>
 
               {/* Direct Canvas Wrapper with Crisp Integer Rendering & Shaders */}
-              <div 
-                className={`relative p-2 bg-black rounded-2xl border border-amber-500/10 shadow-inner flex items-center justify-center overflow-hidden bbos-screen-wrapper cursor-crosshair ${lcdFilter === 'crt' ? 'shadow-[inset_0_0_60px_rgba(0,0,0,0.9)]' : ''}`}
-                style={{ touchAction: 'none' }}
-                onTouchStart={handleTrackpadTouchStart}
-                onTouchMove={handleTrackpadTouchMove}
-                onTouchEnd={handleTrackpadTouchEnd}
-                onTouchCancel={handleTrackpadTouchEnd}
-                onMouseDown={handleTrackpadMouseDown}
-                onMouseMove={handleTrackpadMouseMove}
-                onMouseUp={handleTrackpadTouchEnd}
-                onMouseLeave={handleTrackpadTouchEnd}
-              >
+              {/* Custom JavaBoyChimera Micro-Bezel using CSS */}
+              <div className="bbos-bezel">
+                
+                {/* BlackBerry Bold Hardware Notification LED (Top Right) */}
+                <div className="absolute top-4 right-5 sm:right-7 z-40 flex items-center justify-center">
+                  <div className="w-2.5 h-2.5 rounded-full bg-black/90 border border-white/10 flex items-center justify-center shadow-[inset_0_1px_3px_rgba(0,0,0,1)]">
+                    <div className={`w-1.5 h-1.5 rounded-full transition-colors duration-200 ${
+                       !hardwareState ? 'bg-zinc-800' :
+                       hardwareState.batteryLevel <= 15 ? 'bg-red-500 shadow-[0_0_10px_rgba(239,68,68,1)] animate-pulse' : 
+                       hardwareState.isCharging ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,1)]' : 
+                       isPlaying ? 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,1)]' : 
+                       'bg-zinc-800 shadow-none'
+                    }`}></div>
+                  </div>
+                </div>
+
+                <div 
+                  className={`relative p-0.5 sm:p-1 bg-black rounded-sm border-4 border-[#0a0b0a] flex items-center justify-center overflow-hidden bbos-screen-wrapper cursor-crosshair z-30 shadow-[0_0_30px_rgba(0,0,0,1)] ${lcdFilter === 'crt' ? 'shadow-[inset_0_0_60px_rgba(0,0,0,0.9)]' : ''}`}
+                  style={{ touchAction: 'none' }}
+                  onTouchStart={handleTrackpadTouchStart}
+                  onTouchMove={handleTrackpadTouchMove}
+                  onTouchEnd={handleTrackpadTouchEnd}
+                  onTouchCancel={handleTrackpadTouchEnd}
+                  onMouseDown={handleTrackpadMouseDown}
+                  onMouseMove={handleTrackpadMouseMove}
+                  onMouseUp={handleTrackpadTouchEnd}
+                  onMouseLeave={handleTrackpadTouchEnd}
+                >
                 {/* Dynamic BlackBerry OS Status LED Indicator for Battery, Link-Cable & System Activity */}
                 {(() => {
                   let colorHex = '#10B981';
@@ -1041,37 +1279,58 @@ export const BlackBerryDevice: React.FC<Props> = ({
                   return (
                     <div 
                       id="bbos-status-led-indicator"
-                      className="absolute top-3 right-3 z-30 pointer-events-none flex items-center space-x-1.5 px-2 py-1 bg-black/75 backdrop-blur-md rounded-full border border-white/10 shadow-lg select-none transition-all duration-150"
+                      className="absolute top-3 right-3 z-30 pointer-events-none flex items-center space-x-2.5 px-3 py-1.5 bg-black/85 backdrop-blur-md rounded-full border border-white/15 shadow-2xl select-none transition-all duration-150"
                     >
-                      <div 
-                        className="relative w-2.5 h-2.5 rounded-full border border-white/40 transition-all duration-100 ease-out"
-                        style={{
-                          backgroundColor: colorHex,
-                          opacity,
-                          boxShadow
-                        }}
-                      >
-                        {/* Specular highlight lens reflex */}
-                        <div className="absolute top-0.5 left-0.5 w-0.5 h-0.5 bg-white rounded-full opacity-80" />
+                      {/* RIM Status LED */}
+                      <div className="flex items-center space-x-1.5 border-r border-white/10 pr-2">
+                        <div 
+                          className="relative w-2.5 h-2.5 rounded-full border border-white/40 transition-all duration-100 ease-out"
+                          style={{
+                            backgroundColor: colorHex,
+                            opacity,
+                            boxShadow
+                          }}
+                        >
+                          <div className="absolute top-0.5 left-0.5 w-0.5 h-0.5 bg-white rounded-full opacity-80" />
+                        </div>
+                        <span className="text-[8px] font-mono font-bold text-zinc-300 uppercase tracking-wider">
+                          {label}
+                        </span>
                       </div>
-                      <span className="text-[8px] font-mono font-bold text-zinc-300 uppercase tracking-wider">
-                        {label}
-                      </span>
+
+                      {/* AI Voice Indicator */}
+                      <div className="flex items-center space-x-1.5">
+                        <Bot 
+                          className={`w-3 h-3 transition-all duration-300 ${
+                            voiceStatus === 'playing' ? 'text-emerald-400 animate-pulse' : 
+                            voiceStatus === 'loading' ? 'text-amber-400 animate-pulse' :
+                            voiceStatus === 'error' || voiceStatus === 'amber' ? 'text-amber-500 animate-ping' : 'text-zinc-600'
+                          }`}
+                        />
+                        <span className={`text-[8px] font-mono font-black uppercase tracking-wider ${
+                          voiceStatus === 'playing' ? 'text-emerald-400' :
+                          voiceStatus === 'loading' ? 'text-amber-400' :
+                          voiceStatus === 'error' || voiceStatus === 'amber' ? 'text-amber-500' : 'text-zinc-500'
+                        }`}>
+                          {voiceStatus === 'loading' || voiceStatus === 'playing' ? 'VOICE ON' : 'AI IDLE'}
+                        </span>
+                      </div>
                     </div>
                   );
                 })()}
 
                 {/* Active Touch Trackpad Swipe Gesture Overlay Indicator */}
                 {activeGestureDir && (
-                  <div className="absolute top-3 left-3 z-30 pointer-events-none flex items-center space-x-1.5 px-2.5 py-1 bg-amber-500/90 text-black backdrop-blur-md rounded-full border border-amber-300/50 shadow-[0_0_15px_rgba(245,158,11,0.5)] select-none font-mono text-[9px] font-black uppercase tracking-wider">
+                  <div className="absolute top-3 left-3 z-30 pointer-events-none flex items-center space-x-1.5 px-2.5 py-1 bg-amber-500/95 text-black backdrop-blur-md rounded-full border border-amber-300/50 shadow-[0_0_15px_rgba(245,158,11,0.5)] select-none font-mono text-[9px] font-black uppercase tracking-wider animate-fadeIn">
                     <Navigation className="w-3 h-3 text-black animate-pulse" />
-                    <span>TRACKPAD SWIPE: {activeGestureDir} ({gestureDistance}px)</span>
+                    <span>TRACKPAD: {activeGestureDir} ({gestureDistance}px)</span>
                   </div>
                 )}
+
                 
-                {/* SVG Filter Definition for CRT */}
-                {lcdFilter === 'crt' && (
-                  <svg width="0" height="0" className="absolute">
+                {/* SVG Filter Definition for CRT & Color Correction */}
+                <svg width="0" height="0" className="absolute">
+                  <defs>
                     <filter id="crt-curvature">
                       <feComponentTransfer>
                         <feFuncR type="linear" slope="1.1" />
@@ -1079,8 +1338,24 @@ export const BlackBerryDevice: React.FC<Props> = ({
                         <feFuncB type="linear" slope="1.2" />
                       </feComponentTransfer>
                     </filter>
-                  </svg>
-                )}
+
+                    <filter id="gbc-color-correction">
+                      <feColorMatrix type="matrix" values="
+                        0.82 0.18 0.00 0 0
+                        0.05 0.75 0.20 0 0
+                        0.12 0.05 0.83 0 0
+                        0    0    0    1 0" />
+                    </filter>
+
+                    <filter id="gba-sp-color-correction">
+                      <feColorMatrix type="matrix" values="
+                        1.08 0.02 0.00 0 0
+                        0.02 1.05 0.03 0 0
+                        0.00 0.02 1.12 0 0
+                        0    0    0    1 0" />
+                    </filter>
+                  </defs>
+                </svg>
 
                 <canvas
                   ref={canvasRef}
@@ -1091,18 +1366,58 @@ export const BlackBerryDevice: React.FC<Props> = ({
                   } ${
                     lcdFilter === 'crt' ? 'brightness-[1.1] contrast-[1.15] sepia-[0.1] saturate-[1.1]' : ''
                   } ${
-                    lcdFilter === 'gba_sp' ? 'brightness-105 contrast-115 saturate-125' : ''
+                    lcdFilter === 'gba_sp' ? 'brightness-105 contrast-110' : ''
                   }`}
                   style={{
                     imageRendering: autoUpscaleHQActive ? 'crisp-edges' : 'pixelated',
                     filter: lcdFilter === 'amber' ? 'sepia(0.8) hue-rotate(330deg) saturate(2)' : 
                             lcdFilter === 'crt' ? 'url(#crt-curvature) drop-shadow(0 0 4px rgba(255,255,255,0.2))' :
-                            lcdFilter === 'gba_sp' ? 'contrast(1.15) saturate(1.25) brightness(1.05) drop-shadow(0 0 8px rgba(56,189,248,0.25))' : 
+                            lcdFilter === 'gba_sp' ? 'url(#gba-sp-color-correction) contrast(1.15) saturate(1.25) brightness(1.05) drop-shadow(0 0 5px rgba(255,255,255,0.05))' : 
+                            lcdFilter === 'authentic_lcd' ? 'url(#gbc-color-correction) saturate(1.05) brightness(1.05) contrast(1.1)' :
+                            lcdFilter === 'dot_matrix' ? 'grayscale(0.85) sepia(0.6) hue-rotate(65deg) contrast(1.25) brightness(0.96)' :
+                            lcdFilter === 'high_contrast_mono' ? 'grayscale(1) contrast(1.9) brightness(1.1)' :
                             autoUpscaleHQActive ? 'contrast(1.08) saturate(1.1) brightness(1.02) drop-shadow(0 0 10px rgba(245,158,11,0.2))' : undefined,
                     transform: lcdFilter === 'crt' ? 'scale(0.98)' : 'none',
                     borderRadius: lcdFilter === 'crt' ? '16px' : undefined,
                   }}
                 />
+
+                {/* LCD Panel Texture Overlay (Fine Surface Grain) */}
+                {(lcdFilter === 'authentic_lcd' || lcdFilter === 'gba_sp') && (
+                  <div className="absolute inset-0 pointer-events-none rounded-lg opacity-[0.03] z-20 mix-blend-overlay"
+                       style={{ backgroundImage: 'url("https://www.transparenttextures.com/patterns/carbon-fibre.png")' }} />
+                )}
+
+                {/* Professional Sub-Pixel Grid (RGB Bayer-like pattern) */}
+                {(lcdFilter === 'authentic_lcd' || lcdFilter === 'gba_sp') && (
+                  <div 
+                    className="absolute inset-0 pointer-events-none rounded-lg opacity-[0.12] mix-blend-multiply z-20"
+                    style={{
+                      backgroundImage: `
+                        linear-gradient(90deg, rgba(255,0,0,0.4) 33%, rgba(0,255,0,0.4) 33%, rgba(0,255,0,0.4) 66%, rgba(0,0,255,0.4) 66%),
+                        linear-gradient(0deg, rgba(0,0,0,0.2) 1px, transparent 1px)
+                      `,
+                      backgroundSize: '3px 3px'
+                    }}
+                  />
+                )}
+
+                {/* Hardware Specular Glare (Mimics screen glass reflection) */}
+                <div className="absolute inset-0 pointer-events-none rounded-lg z-30 opacity-[0.05]"
+                     style={{
+                       background: 'linear-gradient(135deg, white 0%, transparent 40%, transparent 60%, rgba(255,255,255,0.2) 100%)'
+                     }} />
+
+                {/* GBA SP Specific Light Diffuser Effect */}
+                {lcdFilter === 'gba_sp' && (
+                  <div 
+                    className="absolute inset-0 pointer-events-none rounded-lg opacity-[0.05] z-20"
+                    style={{
+                      backgroundImage: 'linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)',
+                      backgroundSize: '6px 6px'
+                    }}
+                  />
+                )}
 
                 {/* CRT Glass Reflection & Vignette */}
                 {lcdFilter === 'crt' && (
@@ -1152,6 +1467,28 @@ export const BlackBerryDevice: React.FC<Props> = ({
                   />
                 )}
 
+                {/* Authentic LCD Overlay */}
+                {lcdFilter === 'authentic_lcd' && (
+                  <div 
+                    className="absolute inset-2 pointer-events-none rounded-lg opacity-15"
+                    style={{
+                      backgroundImage: 'linear-gradient(rgba(255,255,255,0.12) 50%, rgba(0,0,0,0.12) 50%)',
+                      backgroundSize: '100% 2px'
+                    }}
+                  />
+                )}
+
+                {/* Dot Matrix Shader Overlay */}
+                {lcdFilter === 'dot_matrix' && (
+                  <div 
+                    className="absolute inset-2 pointer-events-none rounded-lg opacity-35 mix-blend-multiply"
+                    style={{
+                      backgroundImage: 'radial-gradient(circle, rgba(15,35,15,0.85) 1px, transparent 1px)',
+                      backgroundSize: '2px 2px'
+                    }}
+                  />
+                )}
+
                 {/* BlackBerry Trackpad Gesture Feedback Overlay */}
                 {activeGestureDir && (
                   <div className="absolute inset-0 pointer-events-none z-40 flex items-center justify-center">
@@ -1161,6 +1498,15 @@ export const BlackBerryDevice: React.FC<Props> = ({
                     </div>
                   </div>
                 )}
+                </div>
+
+                {/* Bottom Bezel Logo */}
+                <div className="mt-5 mb-1 text-center w-full relative z-40 select-none">
+                  <span className="text-[12px] sm:text-[14px] font-bold tracking-[0.2em] italic font-serif text-[#a8a8a8] drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+                    GAME BOY <span className="text-amber-500 not-italic font-sans font-black text-[14px] sm:text-[16px] tracking-tight ml-0.5 drop-shadow-[0_0_5px_rgba(245,158,11,0.4)]">CHIMERA</span>
+                  </span>
+                </div>
+
               </div>
 
               {/* Direct Control Buttons Bar */}
@@ -1284,6 +1630,9 @@ export const BlackBerryDevice: React.FC<Props> = ({
               {/* Visual Audio Monitor - NEW */}
               <AudioMonitor onPulse={handleAudioPulseRegister} />
 
+              {/* Automated ROM Metadata Fetcher */}
+              <RomMetadataDisplay title={selectedRom?.name || 'Game Boy Color Game'} />
+
               {/* Real-time Hardware Telemetry HUD - Registers, PPU & VRAM */}
               <HardwareTelemetryHUD emulator={emulator} fps={fps} />
 
@@ -1382,7 +1731,7 @@ export const BlackBerryDevice: React.FC<Props> = ({
                 <div className="space-y-1.5">
                   <span className="text-[9px] text-zinc-600 block font-black">LCD FILTER:</span>
                   <div className="grid grid-cols-2 gap-1.5">
-                    {(['gba_sp', 'pixelgrid', 'scanlines', 'amber', 'crt', 'none'] as const).map((filter) => (
+                    {(['gba_sp', 'authentic_lcd', 'dot_matrix', 'high_contrast_mono', 'pixelgrid', 'scanlines', 'amber', 'crt', 'none'] as const).map((filter) => (
                       <button
                         key={filter}
                         onClick={() => setLcdFilter(filter)}
@@ -1392,7 +1741,14 @@ export const BlackBerryDevice: React.FC<Props> = ({
                             : 'bg-black text-zinc-500 border-zinc-900 hover:text-zinc-300'
                         }`}
                       >
-                        {filter === 'gba_sp' ? 'GBA SP VIVID' : filter === 'pixelgrid' ? 'PIXEL GRID' : filter === 'scanlines' ? 'SCANLINES' : filter === 'amber' ? 'AMBER LCD' : filter === 'crt' ? 'RETRO CRT' : 'RAW CLEAN'}
+                        {filter === 'gba_sp' ? 'GBA SP BACKLIT' : 
+                         filter === 'authentic_lcd' ? 'GBC AUTHENTIC' : 
+                         filter === 'dot_matrix' ? 'DMG DOT MATRIX' : 
+                         filter === 'high_contrast_mono' ? 'B&W MONOCHROME' : 
+                         filter === 'pixelgrid' ? 'PIXEL GRID' : 
+                         filter === 'scanlines' ? 'TV SCANLINES' : 
+                         filter === 'amber' ? 'VINTAGE TERMINAL' : 
+                         filter === 'crt' ? 'ARCADE CRT' : 'RAW DIGITAL'}
                       </button>
                     ))}
                   </div>
@@ -1751,6 +2107,15 @@ export const BlackBerryDevice: React.FC<Props> = ({
       {mainTab === 'ai_player2' && (
         <div className="space-y-4 animate-fadeIn">
           <AiPlayer2Studio emulator={emulator} />
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 20: BLACKBERRY MAPS 7 (GOOGLE MAPS PLATFORM)                          */}
+      {/* ========================================================================= */}
+      {mainTab === 'bb_maps' && (
+        <div className="space-y-4 animate-fadeIn h-[600px]">
+          <BlackBerryMapsStudio />
         </div>
       )}
 

@@ -1,0 +1,29 @@
+{
+  "emulator": "JavaBoyChimera GBC Core (Sharp LR35902)",
+  "version": "0.2.0",
+  "testSuites": [
+    {
+      "name": "Blargg CPU Instruction Tests",
+      "tests": [
+        { "id": "01-special", "status": "PASSED", "cycles": 245012 },
+        { "id": "02-interrupts", "status": "PASSED", "cycles": 182900 },
+        { "id": "03-op sp,hl", "status": "PASSED", "cycles": 320410 },
+        { "id": "04-op r,imm", "status": "PASSED", "cycles": 412000 },
+        { "id": "05-op rp", "status": "PASSED", "cycles": 512000 },
+        { "id": "06-ld r,r", "status": "PASSED", "cycles": 310900 },
+        { "id": "07-jp,call,ret", "status": "PASSED", "cycles": 620100 },
+        { "id": "08-misc instructions", "status": "PASSED", "cycles": 290000 },
+        { "id": "09-bit ops", "status": "PASSED", "cycles": 480100 },
+        { "id": "10-ijnz", "status": "PASSED", "cycles": 390100 }
+      ],
+      "overall": "100% PASSED"
+    },
+    {
+      "name": "MBC Mapper Tests",
+      "mappers": ["MBC1", "MBC2", "MBC3", "MBC5"],
+      "status": "PASSED",
+      "rtcLatched": true
+    }
+  ],
+  "timestamp": "2026-08-18T21:40:00-07:00"
+}

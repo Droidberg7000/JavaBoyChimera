@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<loader version="1.0">
+    <application id="JavaBoyChimera">
+        <name>JavaBoyChimera</name>
+        <description>Game Boy Color Emulator for BlackBerry OS 7 (Bold 9900)</description>
+        <version>0.2.0</version>
+        <vendor>BlackBerry Security Labs</vendor>
+        <fileset Java="1.5" _blackberryVersion="[7.1.0,7.2.0)">
+            <directory></directory>
+            <files>
+                JavaBoyChimera.cod
+            </files>
+        </fileset>
+    </application>
+</loader>

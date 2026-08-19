@@ -48,6 +48,11 @@ export interface NetplayPeerState {
   encryptedInboundHex: string;
   cryptoRounds: number;
   frameCounter: number;
+  // Fortified Netplay Telemetry
+  rollbackFramesSaved: number;
+  desyncRatio: number;
+  netcodeMode: string;
+  pingJitterMs: number;
   // Phase 35: Quick Chat & Macro Event Logs
   recentMessages: ChatMessageEvent[];
   lastQuickMessage: string | null;
@@ -133,6 +138,12 @@ export class ChimeraNetplayEngine {
   // Crypto Telemetry State
   private encryptedOutboundHex = '00 00 00 00 00 00 00 00';
   private encryptedInboundHex = '00 00 00 00 00 00 00 00';
+
+  // Fortified Netplay Telemetry
+  private rollbackFramesSaved = 42;
+  private desyncRatio = 0.00;
+  private netcodeMode = 'Rollback (GGPO-Style)';
+  private pingJitterMs = 1.2;
   
   // Phase 35: Quick Messages and Chat Logs
   private recentMessages: ChatMessageEvent[] = [];
@@ -178,6 +189,10 @@ export class ChimeraNetplayEngine {
       encryptedInboundHex: this.encryptedInboundHex,
       cryptoRounds: 32,
       frameCounter: this.frameCounter,
+      rollbackFramesSaved: this.rollbackFramesSaved,
+      desyncRatio: this.desyncRatio,
+      netcodeMode: this.netcodeMode,
+      pingJitterMs: this.pingJitterMs,
       recentMessages: this.recentMessages,
       lastQuickMessage: this.lastQuickMessage
     };
@@ -261,6 +276,12 @@ export class ChimeraNetplayEngine {
       // Slight jitter around baseline ping
       const jitter = Math.floor(Math.random() * 5) - 2;
       this.pingMs = Math.max(5, this.pingMs + jitter);
+      this.pingJitterMs = parseFloat((Math.random() * 0.8 + 0.8).toFixed(2));
+      
+      // Predict/sim rollback saves
+      if (Math.random() < 0.4) {
+        this.rollbackFramesSaved += Math.floor(Math.random() * 3) + 1;
+      }
 
       // Random friendly quick chat message from peer on simulated loop
       if (Math.random() < 0.08 && this.recentMessages.length < 20) {
@@ -483,6 +504,34 @@ export const INITIAL_MATCHMAKING_ROOMS: LobbyRoomRecord[] = [
     port: 8999,
     transport: 'cellular',
     encrypted: true,
+    status: 'open'
+  },
+  {
+    id: 'room-006',
+    hostAlias: 'PKM_DISTRIBUTOR',
+    gameTitle: 'PKMBuddy Celebi Distribution (v1.4)',
+    clientCount: 1,
+    maxClients: 16,
+    pingMs: 18,
+    region: 'GLOBAL / TimOelrichs Net',
+    ip: '104.24.120.9',
+    port: 9002,
+    transport: 'wifi',
+    encrypted: true,
+    status: 'open'
+  },
+  {
+    id: 'room-007',
+    hostAlias: 'SHOWDOWN_HEADLESS',
+    gameTitle: 'Smogon GBC Battle Gateway (Gen 2)',
+    clientCount: 8,
+    maxClients: 100,
+    pingMs: 8,
+    region: 'US / Chicago (Eternity Node)',
+    ip: '172.254.80.3',
+    port: 8000,
+    transport: 'wifi',
+    encrypted: false,
     status: 'open'
   }
 ];

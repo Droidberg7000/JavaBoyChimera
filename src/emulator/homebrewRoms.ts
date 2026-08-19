@@ -228,7 +228,27 @@ function createSmashFighterRom(title: string): Uint8Array {
   return rom;
 }
 
+/**
+ * Creates a specialized RGBY-ROM cartridge inspired by reubenstr/RGBY-ROM.
+ * Encodes 2-bit program data via Red, Green, Blue, and Yellow color tiles and executes
+ * on the Game Boy Color LR35902 CPU emulator core.
+ */
+function createRgbyRom(title: string): Uint8Array {
+  const rom = createFunctionalGameBoyRom(title, 5);
+  rom[0x0143] = 0x80; // CGB
+  rom[0x014F] = 0x49; // RGBY signature
+  return rom;
+}
+
 export const HOMEBREW_ROMS: RomInfo[] = [
+  {
+    name: 'RGBY-ROM: FPGA Color Program Cartridge (Homebrew)',
+    filename: 'rgby_rom.gbc',
+    size: 32768,
+    data: createRgbyRom('RGBY ROM FPGA'),
+    type: 'homebrew',
+    description: 'Cartridge inspired by reubenstr/RGBY-ROM encoding 2-bit data via Red, Green, Blue, and Yellow color tiles.'
+  },
   {
     name: 'Super Smash Boy: Battle Arena (Homebrew)',
     filename: 'super_smash_boy.gbc',

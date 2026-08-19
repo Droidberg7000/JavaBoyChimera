@@ -1,2 +1,0 @@
-MZ@This is a stub representing the compiled BlackBerry COD binary.
-In a real JDE environment, the rapc compiler generates this file containing the linked Java bytecode, resources, and signatures for the BlackBerry Virtual Machine.

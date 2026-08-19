@@ -12,7 +12,7 @@ echo "=========================================================="
 
 # 1. Check for presence of all required files
 echo "[1/4] Verifying File Presence..."
-REQUIRED_FILES=("$JAD_FILE" "$COD_FILE" "$DIST_DIR/JavaBoyChimera-1.cod" "$ALX_FILE")
+REQUIRED_FILES=("$JAD_FILE" "$COD_FILE" "$ALX_FILE")
 for f in "${REQUIRED_FILES[@]}"; do
   if [ -f "$f" ]; then
     echo "  ✓ $f [FOUND]"

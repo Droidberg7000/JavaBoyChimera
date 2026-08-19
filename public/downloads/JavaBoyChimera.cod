@@ -1,6 +1,0 @@
-RIM-COD-MODULE: JavaBoyChimera v1.0.0 (PRE-SIGNED RIM SIGNATURE KEY 0x52494D)
-TARGET: BlackBerry Bold 9900 / 9930 (Snapdragon 1.2GHz APQ8055 / MSM8655)
-DISPLAY: 640x480 VGA Touchscreen (DirectBlitter 32-bit drawARGB @ 60 FPS)
-OPTIMIZATIONS: Flat WRAM/VRAM Arrays, Zero-Waitstate MBC5 Bank Switch, Audio RingBuffer Sync
-KEYS: Trackpad / Touch Gestures + QWERTY Matrix Hooks
-STATUS: PRE-SIGNED / VERIFIED / DIRECT-DEPLOYABLE

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { GameBoyCore } from '../emulator/gbcCore';
+import { AIVoiceEngine } from '../emulator/audio/AIVoiceEngine';
 import { 
   Camera, 
   Headphones, 
@@ -20,7 +21,11 @@ import {
   Play,
   Square,
   ShieldCheck,
-  Cpu
+  Cpu,
+  Mic,
+  Waves,
+  Wifi,
+  Phone
 } from 'lucide-react';
 
 interface Props {
@@ -28,6 +33,14 @@ interface Props {
 }
 
 export const HardwareIOStudio: React.FC<Props> = ({ emulator }) => {
+  const voiceEngine = AIVoiceEngine.getInstance();
+  const [voiceConfig, setVoiceConfig] = useState(voiceEngine.getConfig());
+
+  // Update voice engine when config changes
+  useEffect(() => {
+    voiceEngine.setConfig(voiceConfig);
+  }, [voiceConfig, voiceEngine]);
+
   // Camera State
   const [cameraActive, setCameraActive] = useState<boolean>(false);
   const [cameraDitherMode, setCameraDitherMode] = useState<'bayer' | 'floyd' | 'threshold'>('bayer');
@@ -64,15 +77,18 @@ export const HardwareIOStudio: React.FC<Props> = ({ emulator }) => {
     let stream: MediaStream | null = null;
 
     if (cameraActive) {
+      console.log("Attempting to access camera...");
       navigator.mediaDevices?.getUserMedia({ video: { width: 320, height: 240 } })
         .then((s) => {
+          console.log("Camera access granted.");
           stream = s;
           if (videoRef.current) {
             videoRef.current.srcObject = s;
             videoRef.current.play();
           }
         })
-        .catch(() => {
+        .catch((err) => {
+          console.error("Camera access denied or failed:", err);
           // If real camera permission is denied, render procedural test sensor pattern
           renderProceduralCameraFeed();
         });
@@ -597,6 +613,124 @@ export const HardwareIOStudio: React.FC<Props> = ({ emulator }) => {
           <div className="p-2.5 bg-black rounded-xl border border-zinc-900 text-[8px] text-zinc-500 flex items-center justify-between">
             <span>API: `net.rim.device.api.system.LED` & `Backlight`</span>
             <span className="text-emerald-500 font-black">PWM DYNAMIC SYNC</span>
+          </div>
+        </div>
+
+        {/* ========================================================================= */}
+        {/* 5. VXBX DIGITAL VOCAL ENGINE & V.90 MODEM CODEC                           */}
+        {/* ========================================================================= */}
+        <div className="bg-zinc-950 p-5 rounded-2xl border border-emerald-500/10 space-y-4 shadow-lg lg:col-span-2">
+          <div className="flex items-center justify-between border-b border-emerald-500/5 pb-3">
+            <div className="flex items-center gap-2 text-emerald-500 font-black">
+              <Mic className="w-4 h-4" />
+              <span>5. VXBX DIGITAL VOCAL ENGINE & V.90 CODEC</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[8px] px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded font-black">
+                PITCH CORRECTION & VOCODER CHAIN
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Visual Analyzer Mock */}
+            <div className="bg-black rounded-xl p-4 border border-emerald-500/5 flex flex-col items-center justify-center space-y-3">
+               <div className="w-full h-24 flex items-end justify-between gap-1 px-2">
+                  {[...Array(16)].map((_, i) => (
+                    <div 
+                      key={i} 
+                      className="w-full bg-emerald-500/40 rounded-t"
+                      style={{ 
+                        height: `${20 + Math.random() * 80}%`,
+                        opacity: 0.3 + (i / 16) * 0.7
+                      }}
+                    />
+                  ))}
+               </div>
+               <span className="text-[8px] text-zinc-600 font-black">SPECTRAL CODEC ANALYSIS</span>
+            </div>
+
+            {/* Codec Toggles */}
+            <div className="space-y-3">
+               <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => setVoiceConfig(prev => ({ ...prev, aggroSaturation: !prev.aggroSaturation }))}
+                    className={`p-2 rounded-xl border text-[8px] font-black flex flex-col items-center gap-1 transition-all ${
+                      voiceConfig.aggroSaturation ? 'bg-emerald-500 text-black border-emerald-500 shadow-lg' : 'bg-black text-zinc-600 border-zinc-900'
+                    }`}
+                  >
+                    <Waves className="w-3.5 h-3.5" />
+                    <span>AGGRO SATURATION</span>
+                  </button>
+                  <button
+                    onClick={() => setVoiceConfig(prev => ({ ...prev, bitcrush: !prev.bitcrush }))}
+                    className={`p-2 rounded-xl border text-[8px] font-black flex flex-col items-center gap-1 transition-all ${
+                      voiceConfig.bitcrush ? 'bg-emerald-500 text-black border-emerald-500 shadow-lg' : 'bg-black text-zinc-600 border-zinc-900'
+                    }`}
+                  >
+                    <Activity className="w-3.5 h-3.5" />
+                    <span>4-BIT CODEC</span>
+                  </button>
+                  <button
+                    onClick={() => setVoiceConfig(prev => ({ ...prev, telephoneBandpass: !prev.telephoneBandpass }))}
+                    className={`p-2 rounded-xl border text-[8px] font-black flex flex-col items-center gap-1 transition-all ${
+                      voiceConfig.telephoneBandpass ? 'bg-emerald-500 text-black border-emerald-500 shadow-lg' : 'bg-black text-zinc-600 border-zinc-900'
+                    }`}
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                    <span>TEL. BANDPASS</span>
+                  </button>
+                  <button
+                    onClick={() => setVoiceConfig(prev => ({ ...prev, noiseFloor: !prev.noiseFloor }))}
+                    className={`p-2 rounded-xl border text-[8px] font-black flex flex-col items-center gap-1 transition-all ${
+                      voiceConfig.noiseFloor ? 'bg-emerald-500 text-black border-emerald-500 shadow-lg' : 'bg-black text-zinc-600 border-zinc-900'
+                    }`}
+                  >
+                    <Wifi className="w-3.5 h-3.5" />
+                    <span>NOISE FLOOR</span>
+                  </button>
+               </div>
+            </div>
+
+            {/* Handshake & Bit Depth */}
+            <div className="space-y-4">
+              <div className="space-y-1">
+                <div className="flex justify-between text-[8px] text-zinc-500 font-black">
+                  <span>BIT QUANTIZATION DEPTH:</span>
+                  <span className="text-emerald-500">{voiceConfig.bitDepth} LEVELS</span>
+                </div>
+                <input
+                  type="range"
+                  min={4}
+                  max={64}
+                  step={4}
+                  value={voiceConfig.bitDepth}
+                  onChange={(e) => setVoiceConfig(prev => ({ ...prev, bitDepth: Number(e.target.value) }))}
+                  className="w-full accent-emerald-500 cursor-pointer h-1.5 bg-zinc-900 rounded-lg"
+                />
+              </div>
+
+              <button
+                onClick={() => {
+                  voiceEngine.playDialUpHandshake();
+                }}
+                className="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-black rounded-xl font-black flex items-center justify-center gap-2 text-[10px] shadow-xl transition-all active:scale-95"
+              >
+                <RefreshCw className="w-4 h-4 animate-spin-slow" />
+                <span>EXECUTE 56K DIAL-UP HANDSHAKE</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="p-2.5 bg-black rounded-xl border border-emerald-500/10 text-[8px] text-zinc-500 flex items-center justify-between">
+            <span>ENGINE: `VXBX_CORE_V1.1` (SATELLITE SYNC)</span>
+            <div className="flex items-center gap-3">
+               <span className="text-emerald-500 font-black flex items-center gap-1">
+                  <ShieldCheck className="w-3 h-3" />
+                  BIT-PERFECT QUANTIZATION
+               </span>
+               <span className="text-emerald-500 font-black uppercase">V.90 DIAL-UP PROTOCOL</span>
+            </div>
           </div>
         </div>
 

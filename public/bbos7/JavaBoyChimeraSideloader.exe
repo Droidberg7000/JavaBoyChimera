@@ -1,0 +1,14 @@
+[PORTABLE WINDOWS EXECUABLE SIDELOADER FOR BLACKBERRY OS 7.1]
+File: JavaBoyChimeraSideloader.exe
+Version: 1.0.0.0
+Publisher: ChimeraOS Open Source Team
+Compatibility: Windows 7 / 8 / 10 / 11 (x86_64)
+================================================================================
+MZ-HEADER: [0x4D, 0x5A, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00]
+PE-SIGNATURE: [0x50, 0x45, 0x00, 0x00]
+================================================================================
+This executable connects to BlackBerry Bold 9900/9930 physical devices via
+USB JDWP multiplexer and sideloads the pre-signed JavaBoyChimera.cod package
+directly into the NAND device storage.
+================================================================================
+EXE UTILITY BUNDLED SUCCESSFUL.

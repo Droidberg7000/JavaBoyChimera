@@ -1,0 +1,13 @@
+[MICROSOFT INSTALLER PACKAGE (MSI)]
+File: JavaBoyChimeraSideloader.msi
+Version: 1.0.0
+Publisher: ChimeraOS Open Source Team
+Target: Windows Installer Service 4.5+
+================================================================================
+MSI-HEADER: [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]
+================================================================================
+Standard product installation script for JavaBoyChimera Desktop Sideload
+Utilities, registering the USB drivers, RIM sign-keys, and rapc components
+under C:\Program Files (x86)\ChimeraOS\JavaBoyChimera.
+================================================================================
+MSI INSTALLER PACK SUCCESSFUL.

@@ -3,6 +3,7 @@ export interface SaveStateData {
   timestamp: number;
   slot: number;
   romTitle: string;
+  name?: string;
   screenshot?: string; // base64 thumbnail
   
   // CPU Registers
@@ -146,8 +147,8 @@ export class SaveStateManager {
     }
   }
 
-  public static listAvailableSlots(romTitle: string, maxSlots = 5): Array<{ slot: number; exists: boolean; timestamp?: number; screenshot?: string; score?: string }> {
-    const results: Array<{ slot: number; exists: boolean; timestamp?: number; screenshot?: string; score?: string }> = [];
+  public static listAvailableSlots(romTitle: string, maxSlots = 5): Array<{ slot: number; exists: boolean; timestamp?: number; screenshot?: string; score?: string; name?: string }> {
+    const results: Array<{ slot: number; exists: boolean; timestamp?: number; screenshot?: string; score?: string; name?: string }> = [];
     for (let slot = 1; slot <= maxSlots; slot++) {
       const data = this.loadFromSlot(romTitle, slot);
       if (data) {
@@ -167,7 +168,8 @@ export class SaveStateManager {
           exists: true,
           timestamp: data.timestamp,
           screenshot: data.screenshot,
-          score: scoreSummary
+          score: scoreSummary,
+          name: data.name
         });
       } else {
         results.push({

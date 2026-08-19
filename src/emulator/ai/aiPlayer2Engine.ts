@@ -18,13 +18,22 @@ export type AiPersonality =
   | 'Friendly Buddy' 
   | 'Aggressive Rival' 
   | 'Speedrun Optimizer' 
-  | 'Gamer Coach';
+  | 'Gamer Coach'
+  | 'Chola AngieAI'
+  | 'Gangster'
+  | 'Cosmopolitan Bilingual';
+
+export type AiProvider = 'AUTO' | 'OLLAMA' | 'GEMINI';
 
 export interface AiPlayer2State {
   enabled: boolean;
   mode: AiPlayer2Mode;
   personality: AiPersonality;
+  provider: AiProvider;
+  ollamaUrl: string;
+  ollamaModel: string;
   voiceOutputEnabled: boolean;
+  enableHighThinking: boolean;
   decisionIntervalMs: number;
   lastCommentary: string;
   lastStrategyNote: string;
@@ -48,8 +57,12 @@ export class ChimeraAiPlayer2Engine {
     enabled: false,
     mode: 'COOP_PILOT',
     personality: 'Friendly Buddy',
+    provider: 'AUTO',
+    ollamaUrl: 'http://127.0.0.1:11434',
+    ollamaModel: 'llama3',
     voiceOutputEnabled: true,
-    decisionIntervalMs: 500,
+    enableHighThinking: true,
+    decisionIntervalMs: 60000,
     lastCommentary: 'JavaBoy Player 2 AI initialized! Press START to join as Player 2.',
     lastStrategyNote: 'Ready for co-op gameplay.',
     activeButtonsPressed: [],
@@ -129,8 +142,28 @@ export class ChimeraAiPlayer2Engine {
     this.notify();
   }
 
+  public setProvider(provider: AiProvider) {
+    this.state.provider = provider;
+    this.notify();
+  }
+
+  public setOllamaUrl(url: string) {
+    this.state.ollamaUrl = url;
+    this.notify();
+  }
+
+  public setOllamaModel(model: string) {
+    this.state.ollamaModel = model;
+    this.notify();
+  }
+
   public toggleVoiceOutput() {
     this.state.voiceOutputEnabled = !this.state.voiceOutputEnabled;
+    this.notify();
+  }
+
+  public setHighThinking(enabled: boolean) {
+    this.state.enableHighThinking = enabled;
     this.notify();
   }
 
@@ -160,6 +193,10 @@ export class ChimeraAiPlayer2Engine {
           gameTitle,
           mode: this.state.mode,
           personality: this.state.personality,
+          enableHighThinking: this.state.enableHighThinking,
+          preferredProvider: this.state.provider,
+          ollamaUrl: this.state.ollamaUrl,
+          ollamaModel: this.state.ollamaModel,
           gameStateSummary: summary
         })
       });
@@ -179,10 +216,19 @@ export class ChimeraAiPlayer2Engine {
     this.applyLocalFallbackDecision();
   }
 
+  private cleanThoughtTokens(text: string): string {
+    if (!text) return '';
+    return text
+      .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .replace(/<reasoning>[\s\S]*?<\/reasoning>/gi, '')
+      .trim();
+  }
+
   private applyDecision(decision: { actionButtons: string[]; commentary: string; confidence: number; strategyNote: string }, source: string) {
     const buttons = decision.actionButtons || ['A'];
-    const commentary = decision.commentary || 'Keeping pace!';
-    const strategy = decision.strategyNote || 'Watch momentum.';
+    const commentary = this.cleanThoughtTokens(decision.commentary || 'Keeping pace!');
+    const strategy = this.cleanThoughtTokens(decision.strategyNote || 'Watch momentum.');
 
     this.state.lastCommentary = commentary;
     this.state.lastStrategyNote = strategy;
@@ -206,8 +252,8 @@ export class ChimeraAiPlayer2Engine {
     // Trigger joypad inputs on Game Boy Core
     this.triggerJoypadInputs(buttons);
 
-    // Speak commentary if voice is enabled
-    if (this.state.voiceOutputEnabled && Math.random() < 0.35) {
+    // Speak commentary ONLY if it's a critical strategy note, not every tick
+    if (this.state.voiceOutputEnabled && decision.confidence > 0.95) {
       this.speakCommentary(commentary);
     }
 
@@ -217,18 +263,39 @@ export class ChimeraAiPlayer2Engine {
   private applyLocalFallbackDecision() {
     const fallbackButtonsPool = [['A'], ['UP'], ['RIGHT', 'A'], ['LEFT'], ['B']];
     const buttons = fallbackButtonsPool[Math.floor(Math.random() * fallbackButtonsPool.length)];
-    const comments = [
+    
+    let comments = [
       "I'm keeping an eye on the obstacles ahead!",
       "Player 2 microkernel AI processing next input block.",
       "Jump timing calibrated for 60 FPS!",
       "I've got your back on this stage!"
     ];
+    let strategy = 'Microkernel HAL reaction.';
+
+    if (this.state.personality === 'Chola AngieAI') {
+      comments = [
+        "Simon, chill homie, I got this!",
+        "Chale, move faster ese!",
+        "Ride or die, watch out foo!",
+        "La vida loca in these levels, loco!"
+      ];
+      strategy = 'Watch your back ese.';
+    } else if (this.state.personality === 'Gangster') {
+      comments = [
+        "Listen up homie, we rollin' now!",
+        "Check this, I'm clearin' the path for the syndicate.",
+        "No games homes, only business.",
+        "Real talk, that jump was clean ese!",
+        "Stay frosty, the feds (framerates) lookin' stable."
+      ];
+      strategy = ' Syndicate business only.';
+    }
 
     this.applyDecision({
       actionButtons: buttons,
       commentary: comments[Math.floor(Math.random() * comments.length)],
       confidence: 0.90,
-      strategyNote: 'Microkernel HAL reaction.'
+      strategyNote: strategy
     }, 'LOCAL_RULE_ENGINE');
   }
 
@@ -262,17 +329,8 @@ export class ChimeraAiPlayer2Engine {
   }
 
   public speakCommentary(text: string) {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 1.1;
-        utterance.pitch = 1.05;
-        window.speechSynthesis.speak(utterance);
-      } catch (e) {
-        // Speech synthesis fallback
-      }
-    }
+    this.state.lastCommentary = this.cleanThoughtTokens(text);
+    this.notify();
   }
 }
 

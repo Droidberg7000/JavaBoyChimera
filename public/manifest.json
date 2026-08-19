@@ -1,0 +1,24 @@
+{
+  "name": "JavaBoyChimera",
+  "short_name": "JavaBoyGBC",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#f59e0b",
+  "description": "Ultra-Kernel Game Boy Color Emulator Syndicate Edition",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "https://img.icons8.com/nolan/256/game-controller.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://img.icons8.com/nolan/512/game-controller.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

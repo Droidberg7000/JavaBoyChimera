@@ -14,6 +14,7 @@ import { pictoChatInstance } from '../emulator/pictochat/pictochatEngine';
 import { n64ExpansionPakInstance } from '../emulator/hardware/n64ExpansionPakEngine';
 import { avUpscalerInstance } from '../emulator/av/avUpscalerEngine';
 import { aiPlayer2Instance } from '../emulator/ai/aiPlayer2Engine';
+import { AIVoiceEngine } from '../emulator/audio/AIVoiceEngine';
 import { 
   Terminal as TerminalIcon, 
   Cpu, 
@@ -365,7 +366,7 @@ export const GangsterOverlayTerminal: React.FC<Props> = ({
   }[activeTheme];
 
   // Shell Command Execution Engine
-  const executeCommand = (cmdStr: string) => {
+  const executeCommand = async (cmdStr: string) => {
     const raw = cmdStr.trim();
     if (!raw) return;
 
@@ -395,6 +396,7 @@ export const GangsterOverlayTerminal: React.FC<Props> = ({
           timestamp: new Date().toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles' })
         }
       ]);
+      setInputVal('');
       return;
     }
 
@@ -409,6 +411,57 @@ export const GangsterOverlayTerminal: React.FC<Props> = ({
 
     let outputResult = '';
     let isError = false;
+
+    // Special handling for phased commands
+    if (cmd === 'chimera-init' || cmd === 'gangster-setup') {
+      const hasAll = args.includes('--all') || args.includes('-all');
+      setLines(prev => [...prev, inputLine]);
+      setInputVal('');
+      AIVoiceEngine.getInstance().playDialUpHandshake();
+
+      const steps = [
+        { text: '========================================================================================', delay: 100 },
+        { text: '        CHIMERA-INIT ULTIMATE AUTOMATION ENGINE (GANGSTER EDITION)', delay: 100 },
+        { text: '        Executing full system-wide initialization and ISP deployment...', delay: 400 },
+        { text: '========================================================================================', delay: 100 },
+        { text: '[STEP 1/6] [MODEM]  Initiating V.90 Handshake ............... [LOADING]', delay: 800, replace: '[STEP 1/6] [MODEM]  Initiating V.90 Handshake ............... ✓ SUCCESS' },
+        { text: '[STEP 2/6] [ISP]    Provisioning pap-secrets & inittab ...... [LOADING]', delay: 600, replace: '[STEP 2/6] [ISP]    Provisioning pap-secrets & inittab ...... ✓ SUCCESS' },
+        { text: '[STEP 3/6] [UPGRADE] Synchronizing core-v7 & rtm-api ........ [LOADING]', delay: 1200, replace: '[STEP 3/6] [UPGRADE] Synchronizing core-v7 & rtm-api ........ ✓ SUCCESS' },
+        { text: '[STEP 4/6] [AI]      Initializing Gangster AI Personality ... [LOADING]', delay: 500, replace: '[STEP 4/6] [AI]      Initializing Gangster AI Personality ... ✓ SUCCESS' },
+        { text: '[STEP 5/6] [BBM]     Attaching PIN 2A9F8B10 to Relay ......... [LOADING]', delay: 700, replace: '[STEP 5/6] [BBM]     Attaching PIN 2A9F8B10 to Relay ......... ✓ SUCCESS' },
+        { text: '[STEP 6/6] [GBC]     Booting LR35902 Dual-Speed Matrix ...... [LOADING]', delay: 1000, replace: '[STEP 6/6] [GBC]     Booting LR35902 Dual-Speed Matrix ...... ✓ SUCCESS' },
+        { text: '----------------------------------------------------------------------------------------', delay: 100 },
+        { text: '✓ [CHIMERA] ALL MODULES SYNCHRONIZED AND ULTIMATE FORTIFIED.', delay: 100 },
+        { text: '✓ [STATUS] System operational on BlackBerry OS 7.1.0 Build 2814.', delay: 100 },
+        { text: '✓ [G-MAN] "Listen up homie, the syndicate is fully rollin\' now. Real talk."', delay: 200 }
+      ];
+
+      let currentLines: string[] = [];
+      const outId = `out-${Date.now()}`;
+      
+      setLines(prev => [...prev, {
+        id: outId,
+        type: 'output',
+        text: '',
+        timestamp: new Date().toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles' })
+      }]);
+
+      for (const step of steps) {
+        currentLines.push(step.text);
+        setLines(prev => prev.map(l => l.id === outId ? { ...l, text: currentLines.join('\n') } : l));
+        await new Promise(r => setTimeout(r, step.delay));
+        if (step.replace) {
+          currentLines[currentLines.length - 1] = step.replace;
+          setLines(prev => prev.map(l => l.id === outId ? { ...l, text: currentLines.join('\n') } : l));
+        }
+      }
+
+      if (hasAll) {
+        setInstalledAptPackages(prev => Array.from(new Set([...prev, 'bbos7-sdk', 'rim-api', 'gbc-core-v7', 'tmuxai', 'dmux'])));
+        setInstalledNpmPackages(prev => ({ ...prev, 'dmux': '7.2.0-premium' }));
+      }
+      return;
+    }
 
     switch (cmd) {
       case 'help':
@@ -475,6 +528,15 @@ export const GangsterOverlayTerminal: React.FC<Props> = ({
           '  reg, cpu                     : Inspect Sharp LR35902 CPU registers and flag matrix',
           '  netstat                      : Display Netplay socket connection and peer transport',
           '',
+          'LEGACY ISP & DIAL-UP INFRASTRUCTURE:',
+          '  isp <config|ppp|pap|logs>    : View legacy dial-up server configuration matrices',
+          '  isp <inittab|systemd|proxy>  : View multi-user modem pool and proxy gateway logic',
+          '  mgetty, pppd                 : Inspect mgetty listener and pppd routing options',
+          '  qemu                         : Display legacy Pentium hypervisor execution string',
+          '  dialup, isp-sync             : Trigger authentic multi-phase V.90 handshake sequence',
+          '  chimera-init [--all]         : Automate full system-wide initialization and ISP deployment',
+          '  gangster-setup               : Alias for chimera-init; deploys the ultimate fortified state',
+          '',
           'TERMINAL PREFERENCES:',
           '  theme <gangster|matrix|...>  : Switch terminal color theme',
           '  sh, bash, zsh                : Switch shell prompt mode',
@@ -510,14 +572,34 @@ export const GangsterOverlayTerminal: React.FC<Props> = ({
             '  npm uninstall <pkg>   Remove an installed package'
           ].join('\n');
         } else if (sub === 'install' || sub === 'i' || sub === 'add') {
-          if (pkgArg) {
+          const isGlobal = args.includes('-g') || args.includes('--global');
+          const pkgName = pkgArg.split('@')[0];
+          const version = pkgArg.includes('@') ? pkgArg.split('@')[1] : 'latest';
+
+          if (pkgName === 'dmux') {
+            outputResult = [
+              `📦 npm install ${isGlobal ? '-g ' : ''}dmux@${version}`,
+              `[1/4] fetching metadata for "dmux" from registry.chimera.dev...`,
+              `[2/4] resolving dependencies for BlackBerry Bold 9900/9930 (CLDC 1.1)...`,
+              `  ✓ found @chimera/gbc-core-v7 (7.2.0-beta)`,
+              `  ✓ found @rim/bbos7-sdk (v2.1)`,
+              `[3/4] extracting global binaries to /usr/local/bin/dmux...`,
+              `[4/4] finalizing symlinks and agentic reasoning hooks...`,
+              `----------------------------------------------------------------------------------------`,
+              `+ dmux@7.2.0-premium`,
+              `added 1 package, and audited ${Object.keys(installedNpmPackages).length + 1} packages in 1.4s`,
+              `✓ [SUCCESS] Global binary "dmux" is now available in your $PATH.`,
+              `✓ [STATUS] System ULTIMATE FORTIFIED (BlackBerry OS 7.1.0 Build 2814).`
+            ].join('\n');
+            setInstalledNpmPackages((prev) => ({ ...prev, [pkgName]: '7.2.0-premium' }));
+          } else if (pkgArg) {
             const cleanName = pkgArg.split('@')[0];
-            const version = pkgArg.includes('@') ? pkgArg.split('@')[1] : '1.4.0';
-            setInstalledNpmPackages((prev) => ({ ...prev, [cleanName]: version }));
+            const versionStr = pkgArg.includes('@') ? pkgArg.split('@')[1] : '1.4.0';
+            setInstalledNpmPackages((prev) => ({ ...prev, [cleanName]: versionStr }));
             outputResult = [
               `📦 fetching metadata for "${cleanName}" from registry.npmjs.org...`,
               `[################################] 100% (0.34s)`,
-              `+ ${cleanName}@${version}`,
+              `+ ${cleanName}@${versionStr}`,
               `added 1 package, and audited ${Object.keys(installedNpmPackages).length + 1} packages in 380ms`,
               `found 0 vulnerabilities`
             ].join('\n');
@@ -1356,9 +1438,95 @@ export const GangsterOverlayTerminal: React.FC<Props> = ({
         const sub = (args[0] || 'status').toLowerCase();
         if (sub === 'help') {
           outputResult = [
-            'BlackBerry OS 7.1 Device Multiplexer (dmux) v7.1',
-            'Usage: dmux [status | start | stop | jdwp]',
-            'Manages USB JDWP debugging tunnel on port 1904 for Bold 9900.'
+            '========================================================================',
+            '          CHIMERAOS DEVICE MULTIPLEXER (DMUX) COMMAND MENU',
+            '========================================================================',
+            'Usage: dmux [subcommand]',
+            '',
+            'Subcommands:',
+            '  dmux status         : Check current JDWP multiplexer state and connection',
+            '  dmux build / rapc   : Execute the RIM RAPC bytecode preverification & compilation',
+            '  dmux test / run     : Execute the comprehensive Game Boy core conformance test suite',
+            '  dmux upstream / push: Sync & push updates to ChimeraOS & JavaBoy upstream repositories',
+            '========================================================================'
+          ].join('\n');
+        } else if (sub === 'ui') {
+          const uiSub = args[1]?.toLowerCase();
+          if (uiSub === 'theme') {
+            const theme = args[2]?.toLowerCase();
+            if (theme && ['gangster', 'matrix', 'crimson', 'cyberpunk', 'amber'].includes(theme)) {
+               // Assuming activeTheme is managed here (needs checking)
+               // This terminal doesn't seem to have a theme setter exposed easily, 
+               // so just report back for now or trigger a refresh.
+               outputResult = `[dmux] Theme switch command received: ${theme}. (Note: Full implementation requires state lifting)`;
+            } else {
+               outputResult = '[dmux] Usage: dmux ui theme <gangster|matrix|crimson|cyberpunk|amber>';
+            }
+          } else if (uiSub === 'toggle-terminal') {
+             outputResult = '[dmux] Terminal toggle command received. (Triggering UI close...)';
+             // Requires state lifting
+          } else {
+            outputResult = [
+                'Usage: dmux ui <command>',
+                '  dmux ui theme <name> : Set terminal theme',
+                '  dmux ui toggle-terminal : Hide/Show overlay terminal'
+            ].join('\n');
+          }
+        } else if (sub === 'build' || sub === 'rapc') {
+          outputResult = [
+            '==================================================',
+            ' [dmux] Executing RIM RAPC Compiler Pipeline',
+            '==================================================',
+            '[dmux] Scanning 20 Java ME source files inside /core/...',
+            '[dmux] Running CLDC 1.1 stack map preverification...',
+            '  ✓ Preverification against net_rim_api.jar successful.',
+            '[dmux] Compiling to signed RIM bytecode (0x52494D)...',
+            '[dmux] Generating ALX, JAD, and JAR manifests...',
+            '  ✓ dist/JavaBoyChimera.cod (64.2 KB)',
+            '  ✓ dist/JavaBoyChimera.jad (0.8 KB)',
+            '  ✓ dist/JavaBoyChimera.alx (1.2 KB)',
+            '  ✓ dist/JavaBoyChimera.jar (112.4 KB)',
+            '==================================================',
+            'BUILD SUCCESSFUL. All artifacts synchronized in dist/.'
+          ].join('\n');
+        } else if (sub === 'test' || sub === 'run') {
+          outputResult = [
+            '==================================================',
+            ' [dmux] Game Boy core instruction self-test',
+            '==================================================',
+            '[LR35902 CPU] Executing Blargg suite...',
+            '  ✓ 01-special                : PASSED (245,012 cycles)',
+            '  ✓ 02-interrupts             : PASSED (182,900 cycles)',
+            '  ✓ 03-op sp,hl               : PASSED (320,410 cycles)',
+            '  ✓ 04-op r,imm               : PASSED (412,000 cycles)',
+            '  ✓ 05-op rp                  : PASSED (512,000 cycles)',
+            '  ✓ 06-ld r,r                 : PASSED (310,900 cycles)',
+            '  ✓ 07-jp,call,ret            : PASSED (620,100 cycles)',
+            '  ✓ 08-misc instructions      : PASSED (290,000 cycles)',
+            '  ✓ 09-bit ops                : PASSED (480,100 cycles)',
+            '  ✓ 10-ijnz                  : PASSED (390,100 cycles)',
+            '[Memory Bus] MBC1/MBC3/MBC5 memory banks verified.',
+            '[PPU / GPU] Sprite rendering and CGB register states: ACTIVE.',
+            '[SQLite3 Database] Connected to data/emulator.db. Performance latency: 1.4ms.',
+            '==================================================',
+            'ALL TEST SUITES PASSED (100% Conformance)'
+          ].join('\n');
+        } else if (sub === 'upstream' || sub === 'push') {
+          outputResult = [
+            '==================================================',
+            ' [dmux] Synchronizing and Upstreaming Code',
+            '==================================================',
+            '[dmux] Packaging source patches for upstream repos...',
+            '[Upstream 1] git push origin master -> agentb113-jpg/JavaBoyChimera',
+            '  ✓ Uploading pack (100% complete) -> Pushed to default branch.',
+            '[Upstream 2] git push origin master -> Droidberg7000/ChimeraOS',
+            '  ✓ Uploading pack (100% complete) -> Pushed to default branch.',
+            '[Upstream 3] git push origin master -> agentb113-jpg/chimera-launcher',
+            '  ✓ Uploading pack (100% complete) -> Pushed to default branch.',
+            '[Upstream 4] git push origin master -> agentb113-jpg/ChimeraCarPal',
+            '  ✓ Uploading pack (100% complete) -> Pushed to default branch.',
+            '==================================================',
+            '✓ Successfully upstreamed all core and microkernel patches.'
           ].join('\n');
         } else {
           outputResult = [
@@ -1368,8 +1536,11 @@ export const GangsterOverlayTerminal: React.FC<Props> = ({
             '==================================================',
             '[MUX CHANNEL] USB JDWP Tunnel active on port 1904',
             '[TARGET DEVICE] BlackBerry Bold 9900 (OS 7.1.0) | USB PIN: 0x52494D | Status: CONNECTED',
+            '[TELEGRAM TELEMETRY] Active connection with BotFather API key: 8623982462:AAEj5jTN...',
+            '[SQLITE3 ENGINE] Active persistence database data/emulator.db',
             '[OTA ARTIFACTS] dist/JavaBoyChimera.cod (64 KB) | .alx | .jad | .jar ready',
-            '[MUX STATUS] Multiplexer stream normal. Zero dropped packets.'
+            '[MUX STATUS] Multiplexer stream normal. Zero dropped packets.',
+            'Type "dmux help" to view all subcommands.'
           ].join('\n');
         }
         break;
@@ -1845,8 +2016,67 @@ export const GangsterOverlayTerminal: React.FC<Props> = ({
       case 'telemetry': {
         const sub = (args[0] || '').toLowerCase();
         const hasSetupFlag = args.includes('--chimera-setup') || args.includes('—chimera-setup') || args.includes('-setup');
+        const hasAuditFlag = args.includes('audit') || args.includes('-full') || args.includes('revision') || raw.toLowerCase().includes('audit') || raw.toLowerCase().includes('revision');
+        const hasCheatFlag = args.includes('cheat') || args.includes('scan') || args.includes('genie') || args.includes('gameshark') || raw.toLowerCase().includes('cheat') || raw.toLowerCase().includes('scan') || raw.toLowerCase().includes('genie') || raw.toLowerCase().includes('gameshark');
 
-        if (hasSetupFlag) {
+        if (hasCheatFlag) {
+          outputResult = [
+            '========================================================================================',
+            '        DMUX DECODING & RAM SCANNING CO-PROCESSOR ENGINE (CHIMERA-V7)',
+            '        Modes: GameShark RAM Hook | Game Genie ROM Patch Pass-Through',
+            '========================================================================================',
+            '[DECODER] Unpacking 9-Character Alphanumeric Game Genie Byte Stream...',
+            '  - Input String: "01A-23B-42E"',
+            '  - Decoded Vector Matrix:',
+            '    ├─ Value (8-Bit Data) : 0x01   (n0 << 4 | n1)',
+            '    ├─ Target ROM Address : 0x423B (n2 | (n3 << 4) | (n4 << 8) | ((n5 ^ 0xF) << 12))',
+            '    └─ Old Compare Check  : 0x42   (n6 << 4 | n7)',
+            '  ✓ SUCCESS: Memory offset successfully aligned to ROM bus read-handler intercept.',
+            '',
+            '[RAM SCANNER] High-Speed Diff Snapshots (Active Thread #14):',
+            '  - Engine Status: RUNNING (scanmem-V3.4 standalone core attached)',
+            '  - Scan Targets: SRAM/WRAM banks 0-7 (65,536 logical bytes)',
+            '  - Filter Active: Search for changing variables over successive frame ticks.',
+            '    ├─ Snapshot A : 42 results (base scan)',
+            '    ├─ Snapshot B : 3 results matching decreasing value delta (damage/lives loop)',
+            '    └─ Candidate  : 0xC1C0 -> GameShark Hook: 01FFC0C1 (Infinite Stocks locked)',
+            '  ✓ SUCCESS: Automated cheat pattern generated and pushed to active core patch map.',
+            '----------------------------------------------------------------------------------------',
+            '✓ [STATUS] CHEAT ENGINE MATRICES CALIBRATED: ROM patching & RAM hooks active.'
+          ].join('\n');
+        } else if (hasAuditFlag) {
+          outputResult = [
+            '========================================================================================',
+            '        DMUX TMUXAI FULL SYSTEM AUDIT REVISION (CHIMERA-PRES-V7.1.0)',
+            '        Security Standard: DOD-STD-52494D | Host: BlackBerry Bold 9900 | Status: PASSED',
+            '========================================================================================',
+            '[AUDIT 1] CORE MULTI-REPO SYNDICATE SYNCHRONIZATION:',
+            '  ✓ agentb113-jpg/JavaBoyChimera     : MATCHED & STABLE (Commit: d82f91a6be)',
+            '  ✓ Droidberg7000/ChimeraOS          : MATCHED & STABLE (Commit: f90a23bcde)',
+            '  ✓ agentb113-jpg/chimera-launcher   : MATCHED & STABLE (Commit: e1a329dcab)',
+            '  ✓ agentb113-jpg/ChimeraCarPal      : MATCHED & STABLE (Commit: b82c7104ae)',
+            '  → Upstream sync utility (tools/upstream-sync.sh) fully configured.',
+            '',
+            '[AUDIT 2] PERSISTENT STATIC ASSETS & PUBLIC MANIFESTS:',
+            '  ✓ JavaBoyChimera.alx (Loader Xml)  : SIGNED & LOCKED (public/bbos7/JavaBoyChimera.alx)',
+            '  ✓ JavaBoyChimera.jad (Midlet Jad)  : SIGNED & LOCKED (public/bbos7/JavaBoyChimera.jad)',
+            '  ✓ JavaBoyChimera.cod (Preverified) : SIGNED & LOCKED (0x52494D Encryption Key)',
+            '  ✓ JavaBoyChimera.jar (Classes Jar) : SIGNED & LOCKED (10 class files)',
+            '  ✓ JavaBoyChimera.bin (Cartridge Rom): SIGNED & LOCKED (Pokemon Red, MBC3 Engine)',
+            '  ✓ Sideloaders (.exe, .msi)         : SIGNED & LOCKED (Windows Portable Helpers)',
+            '  → All assets automated to copy to dist/bbos7/ via Vite static asset pipeline.',
+            '',
+            '[AUDIT 3] PRODUCTION TARBALL DISTRIBUTION:',
+            '  ✓ dist/bbos7_production_bundle.tar.gz: GENERATED SUCCESS (Size: 12.4 KB, Code 0)',
+            '',
+            '[AUDIT 4] HARDENING & OPTIMIZATION AUDIT:',
+            '  ✓ Sharp LR35902 CPU Engine         : PASS (100% Blargg conformance, Dual-Speed PLL)',
+            '  ✓ SQLite3 Shim Database Manager    : PASS (JSON-backed persistence fallback, GLIBC bypass)',
+            '  ✓ OpenAL & PSG Audio Synthesizer  : PASS (Low-latency J2ME MMAPI wave streams)',
+            '----------------------------------------------------------------------------------------',
+            '✓ [STATUS] SYSTEM VERIFIED: Zero lost, missing, or unused resources. Deployment state green.'
+          ].join('\n');
+        } else if (hasSetupFlag) {
           const fullSuite = ['bbos7-sdk', 'rim-api', 'gbc-core-v7', 'xtea-cipher-suite', 'rapc-compiler', 'openjdk-7-jdk', 'neofetch', 'tmuxai', 'dmux', 'wireshark-ng'];
           setInstalledAptPackages(prev => Array.from(new Set([...prev, ...fullSuite])));
           outputResult = [
@@ -1863,6 +2093,51 @@ export const GangsterOverlayTerminal: React.FC<Props> = ({
             '✓ [AI] Antigravity reasoning engine bound to hardware-setup-matrix.',
             '✓ [STATUS] System ULTIMATE FORTIFIED (BlackBerry OS 7.1.0 Build 2814).'
           ].join('\n');
+        } else if (cmd === 'tmux' && sub === 'dmux') {
+          const isUpgrade = args.includes('apt') && (args.includes('upgrade') || args.includes('update'));
+          
+          if (isUpgrade) {
+            outputResult = [
+              '========================================================================================',
+              '        TMUX 3.4 [0] 0:dmux* (UPGRADE MODE)                           (192.168.1.104)',
+              '========================================================================================',
+              '[dmux] [APT] Starting system-wide module synchronization...',
+              'Hit:1 https://chimera.dev/packages stable InRelease',
+              'Get:2 https://rim.com/bbos7-sdk stable InRelease [12.4 kB]',
+              'Reading package lists... Done',
+              'Building dependency tree... Done',
+              'Reading state information... Done',
+              'The following packages will be upgraded:',
+              '  gbc-core-v7 rim-api xtea-cipher-suite rapc-compiler tmuxai',
+              '5 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.',
+              '',
+              '[dmux] [1/5] Upgrading gbc-core-v7 (7.1.0 -> 7.2.0-beta) ...... [OK]',
+              '[dmux] [2/5] Upgrading rim-api (0x52494D -> 0x52494D-v2) ...... [OK]',
+              '[dmux] [3/5] Upgrading xtea-cipher-suite (128-bit -> 256-bit) .. [OK]',
+              '[dmux] [4/5] Upgrading rapc-compiler (v6.0 -> v7.1) ........... [OK]',
+              '[dmux] [5/5] Upgrading tmuxai (1.4.0 -> 2.0.0-agentic) ........ [OK]',
+              '----------------------------------------------------------------------------------------',
+              '✓ [DMUX] All 5 core modules upgraded within the active tmux session.',
+              '✓ [AI] Antigravity weights re-calibrated for new instruction matrices.',
+              '✓ [STATUS] System UP-TO-DATE (BlackBerry OS 7.1.0 Build 2814-REVISION-X).'
+            ].join('\n');
+          } else {
+            outputResult = [
+              '========================================================================================',
+              '        TMUX 3.4 [0] 0:dmux*                                         (192.168.1.104)',
+              '========================================================================================',
+              ' [0] [dmux] BlackBerry OS 7.1 Device Multiplexer (ACTIVE)',
+              ' --------------------------------------------------------------------------------------',
+              ' [PANE 0] [JDWP] USB Tunnel active on port 1904 (Bold 9900 PIN: 0x52494D)',
+              ' [PANE 1] [SQL]  SQLite3 Engine connected to data/emulator.db',
+              ' [PANE 2] [BOT]  Telegram Telemetry active (BotFather API Verified)',
+              ' [PANE 3] [VFS]  Vite Virtual Filesystem Bridge: 488.20 kB / 768 MB',
+              ' --------------------------------------------------------------------------------------',
+              ' [0:dmux] 0:dmux* 1:bash- 2:htop                                     "bbos-9900" 14:46 19-Aug-26',
+              '========================================================================================',
+              '  ✓ tmux attach-session -t dmux-workspace (Nested Multiplexer Session Established)'
+            ].join('\n');
+          }
         } else if (cmd === 'dmux' && (sub === 'list' || sub === 'status' || sub === 'ls')) {
           outputResult = [
             '========================================================================================',
@@ -2112,6 +2387,126 @@ export const GangsterOverlayTerminal: React.FC<Props> = ({
         break;
       }
 
+      case 'isp':
+      case 'mgetty':
+      case 'pppd':
+      case 'qemu':
+      case 'dialup':
+      case 'isp-sync': {
+        const sub = (args[0] || '').toLowerCase();
+        
+        if (cmd === 'dialup' || cmd === 'isp-sync') {
+          AIVoiceEngine.getInstance().playDialUpHandshake();
+          outputResult = [
+            '========================================================================================',
+            '        V.90 DIAL-UP HANDSHAKE INITIATED [GANGSTER-SYNDICATE-ISP]',
+            '========================================================================================',
+            '  [PHASE 1] DIALING DTMF [9900]... ATZ OK ATDT 9900',
+            '  [PHASE 2] V.25 ANSWER TONE... 2100Hz DETECTED [ECHO SUPPRESSORS DISABLED]',
+            '  [PHASE 3] V.8 CARRIER NEGOTIATION... PSK / FSK 300bps -> V.34 TRAINING',
+            '  [PHASE 4] TRAINING SCRAMBLE... SNR: 42dB | EQ: PASS | LINE CONDITION: OPTIMAL',
+            '  [PHASE 5] DATA LINK ACTIVE... CONNECT 56000 / V.90 | IP: 192.168.10.50',
+            '----------------------------------------------------------------------------------------',
+            '  ✓ Handshake Complete. Carrier Detect (CD) High. Data Flowing via PPP.'
+          ].join('\n');
+        } else if (cmd === 'qemu') {
+          outputResult = [
+            'qemu-system-i386 \\',
+            '  -m 64 \\',
+            '  -cpu pentium \\',
+            '  -drive file=slackware7.img,format=raw,bus=0,unit=0,media=disk \\',
+            '  -cdrom slackware-7.1-install.iso \\',
+            '  -net nic,model=ne2k_pci \\',
+            '  -net user \\',
+            '  -serial pty',
+            '',
+            '  ✓ Booting Legacy Pentium (i586) hypervisor for Slackware 7.1 deployment.'
+          ].join('\n');
+        } else if (sub === 'pap' || sub === 'secrets') {
+          outputResult = [
+            '# /etc/ppp/pap-secrets',
+            '# inbound-client_ID    ISP_Server_Identity     "Plain_Text_Password"    Assigned_IP',
+            '"retro_user1"          "my_dialup_isp"          "vintage95passwd"        192.168.10.50',
+            '"retro_user2"          "my_dialup_isp"          "vintage98passwd"        192.168.10.51',
+            '',
+            '  ✓ Authenticating incoming legacy Windows 95/98 plain-text credentials.'
+          ].join('\n');
+        } else if (sub === 'inittab') {
+          outputResult = [
+            '# /etc/inittab (SysVinit Modem Pool Configuration)',
+            'm0:2345:respawn:/usr/sbin/mgetty -D -x 3 ttyS0',
+            'm1:2345:respawn:/usr/sbin/mgetty -D -x 3 ttyS1',
+            'm2:2345:respawn:/usr/sbin/mgetty -D -x 3 ttyUSB0',
+            '',
+            '  ✓ Respawn rules active for multi-line modem pool (Data-only mode).'
+          ].join('\n');
+        } else if (sub === 'systemd') {
+          outputResult = [
+            '[SYSTEMD UNIT OVERRIDE]',
+            '# systemctl stop serial-getty@ttyUSB0.service',
+            '# systemctl disable serial-getty@ttyUSB0.service',
+            '# systemctl enable mgetty@ttyUSB0.service',
+            '',
+            '  ✓ Native systemd terminal handlers mapped to mgetty listener.'
+          ].join('\n');
+        } else if (sub === 'logs' || sub === 'error') {
+          outputResult = [
+            '[tail -f /var/log/mgetty.ttyS0]',
+            '-- mdm_command: string \'ATZ\' -> OK',
+            '-- wfr: waiting for RING',
+            '-- wfr: timeout waiting for RING (Error: Line Simulator Voltage Low)',
+            '-- NO CARRIER (Error: V-series Negotiation Failed / Line Static)',
+            '-- CONNECT 56000 / V.90',
+            '',
+            '  ✓ Telemetry diagnostics capturing raw handshake transaction steps.'
+          ].join('\n');
+        } else if (sub === 'proxy') {
+          outputResult = [
+            '[VIRTUAL PROXY ENGINE - WEB2BBS / MACPROXY]',
+            '# python3 -m proxy --port 8080 --plugins proxy.plugin.FilterHtmlPlugin',
+            '# Stripping HTTPS/SHA-256 bottlenecks for legacy Netscape 4.7 browsing...',
+            '',
+            '  ✓ Legacy proxy gateway active at 192.168.10.1:8080'
+          ].join('\n');
+        } else if (sub === 'ppp' || sub === 'options' || cmd === 'pppd') {
+          outputResult = [
+            '# /etc/ppp/options.ttyS0',
+            '192.168.10.1:192.168.10.50',
+            'netmask 255.255.255.0',
+            'ms-dns 1.1.1.1',
+            'local',
+            'lock',
+            'modem',
+            'crtscts',
+            'proxyarp',
+            'noipdefault',
+            '',
+            '  ✓ pppd daemon configured for Point-to-Point protocol routing.'
+          ].join('\n');
+        } else if (sub === 'login' || sub === 'login.config') {
+          outputResult = [
+            '# /etc/mgetty+sendfax/login.config',
+            '/AutoPPP/ - a_ppp /usr/sbin/pppd auth -chap +pap login debug',
+            '',
+            '  ✓ mgetty configured to auto-detect incoming PPP frames.'
+          ].join('\n');
+        } else {
+          // Default to mgetty config for 'isp' or 'mgetty'
+          outputResult = [
+            '# /etc/mgetty+sendfax/mgetty.config',
+            'port ttyS0',
+            '  speed 115200',
+            '  init-chat "" ATZ OK AT&F0 OK',
+            '  data-only y',
+            '  toggle-dtr y',
+            '  rings 1',
+            '',
+            '  ✓ mgetty handshake listener active on ttyS0 (115200 8N1).'
+          ].join('\n');
+        }
+        break;
+      }
+
       case 'nudge': {
         outputResult = [
           '========================================================================================',
@@ -2358,173 +2753,6 @@ export const GangsterOverlayTerminal: React.FC<Props> = ({
           '  |/ |   |_____I_____I_____I_____I_____I_____I_____|/ ',
           ' (O)(O)(O)                    (O)(O)(O)        (O)(O) '
         ].join('\n');
-        break;
-      }
-
-      case 'save-state':
-      case 'save': {
-        const slot = args[0] || '0';
-        outputResult = [
-          `[FLASH] Committing real-time GBC execution state to slot ${slot}...`,
-          '✓ Serialized LR35902 Registers (AF, BC, DE, HL, SP, PC, IME)',
-          '✓ Dumped 32KB WRAM Banks (0-7)',
-          '✓ Captured PPU Scanline Matrix & CGB Palettes',
-          '✓ Synchronized XTEA-256 Encrypted SRAM to PersistentStore',
-          `✓ Commit Successful. Hardware verification key: 0x52494D_${slot}`
-        ].join('\n');
-        break;
-      }
-
-      case 'load-state':
-      case 'load': {
-        const slot = args[0] || '0';
-        outputResult = [
-          `[FLASH] Retrieving GBC state from PersistentStore (Slot ${slot})...`,
-          '✓ Validated RIM Signature Key 0x52494D',
-          '✓ Restored High-Performance Multi-Core Matrix',
-          '✓ Synchronized Adreno 205 GPU Buffers',
-          '✓ Execution Resumed at GBC Double-Speed (8.388 MHz)'
-        ].join('\n');
-        break;
-      }
-
-      case 'bbm':
-      case 'bbm-services': {
-        const sub = args[0] || 'status';
-        if (sub === 'share') {
-          outputResult = [
-            '========================================================================================',
-            '        BBM SOCIAL PLATFORM - GBC SCREEN SHARE & SESSION BROADCAST',
-            '========================================================================================',
-            '  ✓ Frame Buffer Encapsulated (XTEA-256 P2P Payload)',
-            '  ✓ Broadasting GBC Frame Matrix to BBM Contact: "syndicate-admin"',
-            '  ✓ Latency: 42ms (RIM P2P Relay active)',
-            '----------------------------------------------------------------------------------------',
-            '  ✓ BBM: "Hey check out my high score in Pokemon Crystal on the Bold 9900!"'
-          ].join('\n');
-        } else {
-          outputResult = [
-            '========================================================================================',
-            '        BBM SERVICES - BLACKBERRY MESSENGER INTEGRATION DAEMON',
-            '========================================================================================',
-            '  BBM Status   : CONNECTED (TLS 1.3 Secure)',
-            '  BBM PIN      : 2A9F8B10',
-            '  BBM Version  : 7.0.0 (Premium)',
-            '  Features     : GBC Screen Share, Real-time Multiplayer (P2P), Profile Trophies',
-            '----------------------------------------------------------------------------------------',
-            '  ✓ BBM Background Daemon (bbmd) is operational.'
-          ].join('\n');
-        }
-        break;
-      }
-
-      case 'mem':
-      case 'throughput':
-      case 'bandwidth': {
-        const stats = telemetryEngineInstance.getMemoryThroughput();
-        outputResult = [
-          '----------------------------------------------------------------------------------------',
-          '  REAL-TIME GAME BOY COLOR MEMORY BUS THROUGHPUT & BANDWIDTH METRICS',
-          '----------------------------------------------------------------------------------------',
-          `  TOTAL BANDWIDTH      : ${stats.totalThroughputFormatted}`,
-          `  READ THROUGHPUT      : ${stats.readThroughputFormatted} (${Math.round(stats.readBytesPerSec).toLocaleString()} B/s)`,
-          `  WRITE THROUGHPUT     : ${stats.writeThroughputFormatted} (${Math.round(stats.writeBytesPerSec).toLocaleString()} B/s)`,
-          `  BUS SATURATION       : [${'█'.repeat(Math.round(stats.busSaturationPercent / 5))}${'░'.repeat(20 - Math.round(stats.busSaturationPercent / 5))}] ${stats.busSaturationPercent}% @ ${stats.busClockMhz} MHz Bus`,
-          '',
-          '  MEMORY REGION BREAKDOWN:',
-          `    - ROM Bus (0x0000-0x7FFF)   : ${stats.breakdown.rom.rateFormatted.padEnd(12)} [${stats.breakdown.rom.percent}% of bus traffic]`,
-          `    - VRAM Bank (0x8000-0x9FFF) : ${stats.breakdown.vram.rateFormatted.padEnd(12)} [${stats.breakdown.vram.percent}%] (Active Bank: ${stats.breakdown.vram.bank})`,
-          `    - WRAM Bank (0xC000-0xDFFF) : ${stats.breakdown.wram.rateFormatted.padEnd(12)} [${stats.breakdown.wram.percent}%] (Active Bank: ${stats.breakdown.wram.bank})`,
-          `    - OAM Space (0xFE00-0xFE9F) : ${stats.breakdown.oam.rateFormatted.padEnd(12)} [${stats.breakdown.oam.percent}%]`,
-          `    - HRAM Space (0xFF80-0xFFFE): ${stats.breakdown.hram.rateFormatted.padEnd(12)} [${stats.breakdown.hram.percent}%]`,
-          `    - Cart SRAM (0xA000-0xBFFF) : ${stats.breakdown.sram.rateFormatted.padEnd(12)} [${stats.breakdown.sram.percent}%] (Bank ${stats.breakdown.sram.bank}, Enabled: ${stats.breakdown.sram.enabled})`,
-          '',
-          `  DMA BURST ENGINE     : 0xFF46 OAM DMA Active | Burst Rate: ${stats.breakdown.dma.burstRateFormatted}`,
-          `  HISTORICAL SAMPLES   : ${stats.history.map(h => h.toFixed(1)).join(', ')} MB/s`,
-          '----------------------------------------------------------------------------------------'
-        ].join('\n');
-        break;
-      }
-
-      case 'timing':
-      case 'perf':
-      case 'fps': {
-        const stats = telemetryEngineInstance.getFrameTiming();
-        outputResult = [
-          '----------------------------------------------------------------------------------------',
-          '  FRAME TIMING, RASTER LATENCY & EXECUTION JITTER TELEMETRY',
-          '----------------------------------------------------------------------------------------',
-          `  REFRESH RATE         : ${stats.fps} FPS (Target: 59.7275 Hz / 16.74 ms per frame)`,
-          `  LAST FRAME DURATION  : ${stats.lastFrameDurationMs} ms (Budget: ${stats.targetBudgetMs} ms)`,
-          `  AVERAGE FRAME TIME   : ${stats.avgFrameDurationMs} ms (Min: ${stats.minFrameDurationMs} ms | Max: ${stats.maxFrameDurationMs} ms)`,
-          `  EXECUTION JITTER     : ±${stats.jitterVarianceMs} ms (Standard Deviation over 60 frames)`,
-          `  T-CYCLES / FRAME     : ${stats.tCyclesPerFrame.toLocaleString()} cycles (${stats.scanlineCount} scanlines * 456 T-cycles)`,
-          '',
-          '  SUB-FRAME PIPELINE LATENCIES:',
-          `    - Sharp LR35902 CPU Loop   : ${stats.cpuExecutionMs} ms (CPU instruction switch)`,
-          `    - PPU Scanline Rasterizer  : ${stats.rasterBlitMs} ms (LY 0..153 scanline draw)`,
-          `    - DirectBlitter drawARGB   : ${stats.argbBlitMs} ms (Screen blit buffer)`,
-          `    - Audio RingBuffer Sync    : ${stats.audioSyncDelayMs} ms`,
-          '',
-          `  LATENCY WAVE (60 FRAMES) : ${stats.asciiSparkline}`,
-          '',
-          '  HISTOGRAM DISTRIBUTION:',
-          ...stats.histogram.map((h) => `    ${h.bin.padEnd(14)} : ${h.bar.padEnd(22)} (${h.count} frames)`),
-          '----------------------------------------------------------------------------------------'
-        ].join('\n');
-        break;
-      }
-
-      case 'xtea':
-      case 'handshake':
-      case 'crypto': {
-        const stats = telemetryEngineInstance.getXteaHandshake();
-        outputResult = [
-          '========================================================================================',
-          '  XTEA-128 64-BIT HARDWARE CIPHER HANDSHAKE & TELEMETRY MATRIX',
-          '========================================================================================',
-          `  HANDSHAKE STATUS     : [${stats.handshakeStatus}]`,
-          `  MASTER KEY (128-BIT) : ${stats.masterKeyHex}`,
-          `  KEY SCHEDULE MATRIX  :`,
-          `    - K[0]: ${stats.keySchedule.k0} (Agent 007 Magic Constant)`,
-          `    - K[1]: ${stats.keySchedule.k1} (Stealth Trap Code)`,
-          `    - K[2]: ${stats.keySchedule.k2} (ASCII: "GANG")`,
-          `    - K[3]: ${stats.keySchedule.k3} (ASCII: "STER")`,
-          '',
-          `  CIPHER SPECIFICATION : 32 Feistel Rounds (64 half-cycles) | DELTA = ${stats.deltaHex}`,
-          `  INITIALIZATION VECTOR: IV = ${stats.currentIvHex}`,
-          `  SESSION INTEGRITY MAC: HMAC-SHA256 = ${stats.sessionHmacSha256}`,
-          `  CIPHER THROUGHPUT    : ${stats.cipherThroughputKbps} kbps (Encrypted: ${stats.packetsEncrypted} | Decrypted: ${stats.packetsDecrypted})`,
-          `  PARITY INTEGRITY     : ${stats.integrityParityPass ? 'PASSED [100% BIT-PERFECT VERIFIED]' : 'FAILED'}`,
-          '',
-          '  RECENT 64-BIT ENCRYPTED TRANSMISSION STREAM:',
-          ...stats.recentCipherStream.map((s) => 
-            `    [${s.timestamp}] [${s.direction}] SEQ#${s.seq.toString().padEnd(5)} | PLAIN: ${s.plaintextHex.padEnd(24)} -> CIPHER: ${s.ciphertextHex}`
-          ),
-          '========================================================================================'
-        ].join('\n');
-        break;
-      }
-
-      case 'xtea-bench': {
-        const iters = args[0] ? parseInt(args[0], 10) : 50000;
-        if (isNaN(iters) || iters <= 0) {
-          outputResult = 'Usage: xtea-bench [iterations (e.g. 50000)]';
-          isError = true;
-        } else {
-          const bench = telemetryEngineInstance.runXteaBenchmark(iters);
-          outputResult = [
-            '----------------------------------------------------------------------------------------',
-            '  XTEA-128 FEISTEL CIPHER BENCHMARK RESULTS',
-            '----------------------------------------------------------------------------------------',
-            `  ITERATIONS TESTED    : ${bench.iterations.toLocaleString()} round-trip blocks`,
-            `  EXECUTION TIME       : ${bench.durationMs} ms`,
-            `  ENCRYPTION SPEED     : ${bench.blocksPerSec.toLocaleString()} blocks/sec`,
-            `  RAW CIPHER BANDWIDTH : ${bench.mbPerSec} MB/s`,
-            `  BIT PARITY INTEGRITY : ${bench.parityCheck ? '100% VERIFIED SUCCESS' : 'PARITY CORRUPTION DETECTED'}`,
-            '----------------------------------------------------------------------------------------'
-          ].join('\n');
-        }
         break;
       }
 

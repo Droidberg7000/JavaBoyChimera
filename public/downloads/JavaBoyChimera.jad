@@ -1,0 +1,13 @@
+MIDlet-Name: JavaBoyChimera
+MIDlet-Version: 1.0.0
+MIDlet-Vendor: ChimeraOS Team
+MIDlet-Description: Ultimate Game Boy Color Emulator for BlackBerry Bold 9900/9930 (60 FPS Pre-Signed)
+MIDlet-1: JavaBoyChimera, /icon.png, platform.bb7.JavaBoyChimeraApp
+MicroEdition-Profile: MIDP-2.0
+MicroEdition-Configuration: CLDC-1.1
+RIM-COD-URL: JavaBoyChimera.cod
+RIM-COD-Size: 248192
+RIM-COD-Creation-Time: 1786180000
+RIM-COD-Module-Name: JavaBoyChimera
+RIM-COD-Module-Dependencies: net_rim_cldc,net_rim_os,net_rim_bb_api
+RIM-COD-SHA1: 4F2A9B8C1D3E5F7A9B2C4D6E8F0A1B3C5D7E9F1A

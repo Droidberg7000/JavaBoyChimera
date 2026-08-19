@@ -1,0 +1,16 @@
+<loader version="1.0">
+	<application id="JavaBoyChimera">
+		<name>JavaBoy Chimera</name>
+		<description>A faithful Game Boy Color hardware emulator targeting the RIM BlackBerry Bold 9900/9930 physical QWERTY form factor. Features custom ChiptuneLab software synthesis.</description>
+		<version>1.0.0</version>
+		<vendor>ChimeraOS Open Source</vendor>
+		<copyright>Copyright (c) 2026 ChimeraOS</copyright>
+		<fileset Java="1.54" _blackberryVersion="[7.1.0)">
+			<directory >
+				<files >
+					JavaBoyChimera.cod
+				</files>
+			</directory>
+		</fileset>
+	</application>
+</loader>

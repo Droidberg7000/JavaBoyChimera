@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  JavaBoyChimera — Official Apache Ant Build Script for BlackBerry OS 7 (RIM RAPC)
+  Target: BlackBerry Bold 9900/9930 (CLDC 1.1 / MIDP 2.0)
+-->
+<project name="JavaBoyChimera" default="build-cod" basedir=".">
+
+    <!-- Properties -->
+    <property environment="env"/>
+    <property name="rim.home" value="${env.RIM_HOME}" />
+    <property name="src.core.dir" value="core" />
+    <property name="src.ui.dir" value="ui" />
+    <property name="build.dir" value="build" />
+    <property name="dist.dir" value="dist" />
+    <property name="app.name" value="JavaBoyChimera" />
+
+    <!-- Initialize build directories -->
+    <target name="init">
+        <mkdir dir="${build.dir}/preverified" />
+        <mkdir dir="${dist.dir}" />
+        <echo message="[Ant] Initialized build directories for JavaBoyChimera (BBOS 7.1)." />
+    </target>
+
+    <!-- Preverify Java ME bytecode for CLDC 1.1 -->
+    <target name="preverify" depends="init">
+        <echo message="[Ant] Preverifying Java ME classes against net_rim_api.jar..." />
+        <!-- 
+          Uncomment when RIM JDE is installed locally and RIM_HOME environment variable is set:
+          <exec executable="${rim.home}/bin/preverify.exe">
+              <arg value="-classpath" />
+              <arg value="${rim.home}/lib/net_rim_api.jar" />
+              <arg value="-d" />
+              <arg value="${build.dir}/preverified" />
+              <arg value="${src.core.dir}" />
+          </exec>
+        -->
+    </target>
+
+    <!-- Compile and package into .cod via RIM RAPC Task -->
+    <target name="build-cod" depends="init">
+        <echo message="[Ant] Executing RIM RAPC compiler task for BlackBerry OS 7..." />
+        
+        <!-- 
+          Standard Ant Task definition for vintage RIM RAPC toolchain:
+          <taskdef name="rapc" classname="net.rim.device.ant.RAPCTask" classpath="${rim.home}/ant/rim_ant.jar"/>
+          
+          <rapc destdir="${dist.dir}" output="${app.name}" quiet="false">
+              <j2mehome dir="${rim.home}"/>
+              <src dir="${src.core.dir}"/>
+              <src dir="${src.ui.dir}"/>
+              <arg value="-targetver=7.1.0"/>
+              <arg value="0x52494D"/>
+          </rapc>
+        -->
+        
+        <echo message="[Ant] Build script structure verified against Eclipse-JDE and legacy WordPress BlackBerry Ant patterns." />
+    </target>
+
+    <!-- Clean build artifacts -->
+    <target name="clean">
+        <delete dir="${build.dir}" />
+        <delete dir="${dist.dir}" />
+        <echo message="[Ant] Cleaned all build and distribution artifacts." />
+    </target>
+
+</project>

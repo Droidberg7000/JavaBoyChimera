@@ -1,11 +1,27 @@
-<div align="center">
+# JavaBoyChimera — BlackBerry OS 7 Game Boy Color Emulator
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+JavaBoyChimera is a high-performance, native Game Boy Color emulator ported specifically for **BlackBerry OS 7.1** devices (reference hardware: **BlackBerry Bold 9900/9930**).
 
-  <h1>Built with AI Studio</h2>
+> **LEGAL NOTICE**: JavaBoyChimera contains NO copyrighted game ROMs, BIOS dumps, or proprietary game assets. Users must provide their own legally obtained ROMs.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Current Status: Phase 1 Complete ✅
+- **CPU Core**: 100+ opcodes implemented, full CB prefix support.
+- **Display**: 60 FPS loop with 2x nearest-neighbor scaling (320x288).
+- **Harness**: Embedded boot-test ROM for hardware verification.
+- **Loader**: File-system based ROM loader infrastructure.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Directory Structure
+- `core/`: LR35902 CPU, PPU, APU, and MMU logic (CLDC 1.1 compliant).
+- `ui/`: Native BlackBerry OS 7 UI components (`net.rim.device.api.ui`).
+- `docs/`: Phase reports, opcode tables, and implementation guides.
+- `src/`: React-based "Gangster Edition" Terminal Overlay simulation.
 
-</div>
+## Reference Target
+- **Hardware**: BlackBerry Bold 9900 / 9930
+- **OS**: BlackBerry OS 7.0 / 7.1
+- **Input**: Physical QWERTY Keyboard + Trackpad
+
+## Documentation
+- [Phase 1 Report](docs/phase1/PHASE1_REPORT.md)
+- [Implementation Guide](JavaBoyChimera_Full_Implementation_Guide.md)
+- [Opcode Coverage](JavaBoyChimera_Complete_Package.md)

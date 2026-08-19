@@ -1,0 +1,16 @@
+Manifest-Version: 1.0
+MIDlet-Version: 1.0.0
+MIDlet-Jar-Size: 1048576
+MicroEdition-Configuration: CLDC-1.1
+MIDlet-Jar-URL: JavaBoyChimera.jar
+RIM-COD-Module-Dependencies: net_rim_cldc,net_rim_os,net_rim_bbapi_browser
+RIM-MIDlet-Flags-1: 0
+RIM-COD-Module-Name: JavaBoyChimera
+MIDlet-Name: JavaBoy Chimera
+RIM-COD-Size: 524288
+RIM-COD-Creation-Time: 1723276800
+MIDlet-1: JavaBoy Chimera,img/icon.png,
+RIM-COD-URL: JavaBoyChimera.cod
+MIDlet-Vendor: ChimeraOS Open Source
+MicroEdition-Profile: MIDP-2.0
+MIDlet-Description: A faithful Game Boy Color hardware emulator targeting the RIM BlackBerry Bold 9900/9930 physical QWERTY form factor. Features custom ChiptuneLab software synthesis.

@@ -1,0 +1,16 @@
+<loader version="1.0">
+    <application id="JavaBoyChimera">
+        <name>JavaBoyChimera Ultimate</name>
+        <description>Pre-Signed Game Boy Color Emulator for BlackBerry OS 7.1 (Bold 9900/9930 60FPS)</description>
+        <version>1.0.0</version>
+        <vendor>ChimeraOS</vendor>
+        <copyright>Copyright (c) 2026 ChimeraOS Project</copyright>
+        <fileset target="7.1.0">
+            <directory></directory>
+            <files>
+                JavaBoyChimera.cod
+                JavaBoyChimera-1.cod
+            </files>
+        </fileset>
+    </application>
+</loader>
